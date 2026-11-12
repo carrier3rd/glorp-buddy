@@ -7,6 +7,6 @@ export type Pet = { xp: number; fedAt: number; pets: number }
 
 declare module 'claude-code' {
   interface PluginState {
-    glorp: { face: Face; pet: Pet; variant: number }
+    glorp: { face: Face; pet: Pet; variant: number; mini: boolean }
   }
 }

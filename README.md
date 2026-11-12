@@ -4,10 +4,10 @@ A lil green alien cat that lives in the band above your Claude Code prompt and r
 
 - Looks up when Claude is thinking, down when it's reading or editing, darts its eyes while tests run
 - Bounces and grins when tests pass, droops when they fail, panics with glowing eyes on `git push`
-- Glances around, blinks and bobs while idle; falls asleep (zZ) after 10 quiet minutes
+- Glances around, blinks and breathes while idle; falls asleep (zZ) after 10 quiet minutes
 - Talks in a little typewriter speech bubble
 - Gains levels from activity, gets hungry if you don't prompt it, and keeps its stats between sessions
-- Press `p` to pet it, `s` to cycle its four looks: classic, chonk, antenna and derp
+- Press `p` to pet it, `z` to switch between mini (default, ~5 rows) and big, `s` to cycle its five looks: classic, chonk, antenna, derp and smol
 
 ## Install
 

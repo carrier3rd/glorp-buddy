@@ -12,6 +12,7 @@ const face = atom({ plugin: 'glorp', key: 'face' } as const, {
   frame: 0,
 } as Face)
 const variant = atom({ plugin: 'glorp', key: 'variant' } as const, 0)
+const mini = atom({ plugin: 'glorp', key: 'mini' } as const, true)
 const pet = atom({ plugin: 'glorp', key: 'pet' } as const, { xp: 0, fedAt: 0, pets: 0 } as Pet)
 
 // ------------------------------------------------------------------ the cat
@@ -112,8 +113,32 @@ const VARIANTS: Variant[] = [
     eyes: [[3,  6],  [14,  8]],
     mouth: [8,  12],
   },
+  {
+    // a short squat glorp with droopy ears and one tired antenna
+    name: 'smol',
+    body: [
+      '.......T........',
+      '.......A........',
+      '.......A........',
+      '.......A........',
+      '.......A........',
+      '....GGGGGGGG....',
+      '..GGGGGGGGGGGG..',
+      '.GGGGGGGGGGGGGG.',
+      'DGGGGGGGGGGGGGGD',
+      'DGGGGGGGGGGGGGGD',
+      'GGGGGGGGGGGGGGGG',
+      'GGGGGGGGGGGGGGGG',
+      'GGGGGGGPPGGGGGGG',
+      'GGGGGGGGGGGGGGGG',
+      '.GGGGGGGGGGGGGG.',
+      '..GGGGGGGGGGGG..',
+    ],
+    eyes: [[3,  9],  [10,  9]],
+    mouth: [6,  13],
+  },
 ]
-const PAD = 2 // two spare pixel rows below, room to bob
+const PAD = 0 // no spare rows: he breathes in place instead of bobbing
 
 // 3x3 eyes: G lid, E eye, W glint, C glow, R heart
 const EYES: Record<string, string[]> = {
@@ -137,33 +162,41 @@ const MOUTHS: Record<string, string[]> = {
   flat: ['....', '.MM.'],
 }
 
-type Look = { eyes: string[]; mouth: string; motion: [number, number][]; tip: string; float: string[] }
+// motion is a sideways shuffle, [dx, dy] in pixels. breath is how he moves up and down: on a 1 the
+// head and upper body settle one pixel while the feet stay put, so he breathes instead of hopping.
+type Look = { eyes: string[]; mouth: string; motion: [number, number][]; breath: number[]; tip: string; float: string[] }
 
-// eyes cycle with the frame (500ms each); motion is [dx, dy] in pixels
+// one breath every 4s, held for 1s
+const CALM = [0, 0, 0, 0, 0, 0, 1, 1]
+
+// eyes, motion and breath cycle with the frame (500ms each)
 const LOOKS: Record<Mood, Look> = {
   idle: {
     eyes: ['idle', 'idle', 'idle', 'idle', 'left', 'left', 'idle', 'idle', 'idle', 'right', 'right', 'idle'],
     mouth: 'cat',
-    motion: [[0, 0], [0, 0], [0, 0], [0, 1], [0, 1], [0, 1]],
+    motion: [[0, 0]],
+    breath: CALM,
     tip: '#d7ff8a',
     float: [''],
   },
-  think: { eyes: ['up', 'up', 'up', 'right', 'up', 'up'], mouth: 'flat', motion: [[0, 0]], tip: '#ffe066', float: ['?', ' ?', '?', ' ?'] },
-  read: { eyes: ['down', 'down', 'down', 'left', 'down', 'down'], mouth: 'flat', motion: [[0, 1]], tip: '#d7ff8a', float: ['.', '..', '...', ''] },
-  code: { eyes: ['down'], mouth: 'cat', motion: [[0, 0], [0, 1]], tip: '#d7ff8a', float: ['~', ' ~'] },
-  test: { eyes: ['left', 'right'], mouth: 'flat', motion: [[-1, 0], [0, 0], [1, 0], [0, 0]], tip: '#ffe066', float: ['..', '...', '.', ''] },
-  happy: { eyes: ['happy'], mouth: 'grin', motion: [[0, 0], [0, 1], [0, 0], [0, 1]], tip: '#d7ff8a', float: ['!', '', '!', ''] },
-  sad: { eyes: ['sad'], mouth: 'frown', motion: [[0, 1]], tip: '#ff6b6b', float: [''] },
-  shock: { eyes: ['wide'], mouth: 'o', motion: [[-1, 0], [1, 0]], tip: '#5fd7ff', float: ['!!', '!'] },
-  sleep: { eyes: ['shut'], mouth: 'flat', motion: [[0, 1], [0, 1], [0, 1], [0, 0], [0, 0], [0, 0]], tip: '#7a9a5a', float: ['z', 'zZ', 'zZz', ' Zz', '  z', ''] },
-  love: { eyes: ['heart'], mouth: 'grin', motion: [[0, 0], [0, 1]], tip: '#ff8fb1', float: ['♥', ' ♥'] },
+  think: { eyes: ['up', 'up', 'up', 'right', 'up', 'up'], mouth: 'flat', motion: [[0, 0]], breath: CALM, tip: '#ffe066', float: ['?', ' ?', '?', ' ?'] },
+  // head bowed over the page
+  read: { eyes: ['down', 'down', 'down', 'left', 'down', 'down'], mouth: 'flat', motion: [[0, 0]], breath: [1], tip: '#d7ff8a', float: ['.', '..', '...', ''] },
+  code: { eyes: ['down'], mouth: 'cat', motion: [[0, 0]], breath: CALM, tip: '#d7ff8a', float: ['~', ' ~'] },
+  test: { eyes: ['left', 'right'], mouth: 'flat', motion: [[-1, 0], [-1, 0], [0, 0], [0, 0], [1, 0], [1, 0], [0, 0], [0, 0]], breath: [0], tip: '#ffe066', float: ['..', '...', '.', ''] },
+  happy: { eyes: ['happy'], mouth: 'grin', motion: [[0, 0]], breath: [0, 0, 1, 0, 0, 0], tip: '#d7ff8a', float: ['!', '', '!', ''] },
+  sad: { eyes: ['sad'], mouth: 'frown', motion: [[0, 0]], breath: [1], tip: '#ff6b6b', float: [''] },
+  shock: { eyes: ['wide'], mouth: 'o', motion: [[-1, 0], [1, 0]], breath: [0], tip: '#5fd7ff', float: ['!!', '!'] },
+  // slow, deep sleeping breaths
+  sleep: { eyes: ['shut'], mouth: 'flat', motion: [[0, 0]], breath: [0, 0, 0, 1, 1, 1], tip: '#7a9a5a', float: ['z', 'zZ', 'zZz', ' Zz', '  z', ''] },
+  love: { eyes: ['heart'], mouth: 'grin', motion: [[0, 0]], breath: [0, 0, 1, 0, 0, 0], tip: '#ff8fb1', float: ['♥', ' ♥'] },
 }
 
 const SKIN: Partial<Record<Mood, string>> = { sleep: '#6f9a45', sad: '#7fb07a' }
 
 type Cell = { ch: string; color?: string; bg?: string }
 
-const drawCat = (f: Face, v: Variant): Cell[][] => {
+const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
   const look = LOOKS[f.mood]
   const isBlink = f.blink && f.mood !== 'sleep' && f.mood !== 'happy' && f.mood !== 'love'
   const eyeName = isBlink ? 'shut' : (look.eyes[f.frame % look.eyes.length] ?? 'idle')
@@ -171,8 +204,8 @@ const drawCat = (f: Face, v: Variant): Cell[][] => {
   const H = v.body.length + PAD
   const sprite = v.body.map(row => row.split(''))
 
-  // antenna tips wiggle outward on odd frames
-  const spread = f.frame % 2
+  // antenna tips sway outward and back every 2s
+  const spread = Math.floor(f.frame / 4) % 2
   const top = v.body[0]?.split('') ?? []
   const tips: string[] = top.map(() => '.')
   top.forEach((c, x) => {
@@ -197,7 +230,40 @@ const drawCat = (f: Face, v: Variant): Cell[][] => {
     })
   })
 
-  const [sx, sy] = look.motion[f.frame % look.motion.length] ?? [0, 0]
+  // mini: halve the sprite, each 2x2 block becoming one pixel. Face features win
+  // over fur so the face survives; a block stays empty only when 3 of 4 pixels are.
+  let grid = sprite
+  let W2 = W
+  let H2 = H
+  if (small) {
+    const RANK = 'RCEPMTW'
+    grid = []
+    for (let y = 0; y < v.body.length; y += 2) {
+      const out: string[] = []
+      for (let x = 0; x < W; x += 2) {
+        const px = [sprite[y]?.[x], sprite[y]?.[x + 1], sprite[y + 1]?.[x], sprite[y + 1]?.[x + 1]]
+        const solid = px.filter((c): c is string => c !== undefined && c !== '.')
+        const feature = [...RANK].find(r => solid.includes(r))
+        out.push(solid.length < 2 ? '.' : (feature ?? solid[0]!))
+      }
+      grid.push(out)
+    }
+    W2 = grid[0]?.length ?? 0
+    H2 = grid.length
+  }
+
+  // breathing: everything above the bottom two rows settles one pixel; the feet stay planted
+  if (look.breath[f.frame % look.breath.length]) {
+    const keep = 2
+    const k = grid.length - keep
+    const blank = (grid[0] ?? []).map(() => '.')
+    grid = [blank, ...grid.slice(0, k - 1), ...grid.slice(k)]
+  }
+
+  const [mx0, my0] = look.motion[f.frame % look.motion.length] ?? [0, 0]
+  // sideways jitter is too much at half width; keep only the bob
+  const sx = small ? 0 : mx0
+  const sy = my0
   const fur = SKIN[f.mood] ?? '#8fd14f'
   const paint: Record<string, string | undefined> = {
     G: fur,
@@ -212,12 +278,12 @@ const drawCat = (f: Face, v: Variant): Cell[][] => {
     C: f.frame % 2 ? '#2aa6d6' : '#7fe3ff',
     R: '#ff4d6d',
   }
-  const at = (x: number, y: number) => paint[sprite[y - sy]?.[x - sx] ?? '.']
+  const at = (x: number, y: number) => paint[grid[y - sy]?.[x - sx] ?? '.']
 
   const rows: Cell[][] = []
-  for (let y = 0; y < H; y += 2) {
+  for (let y = 0; y < H2; y += 2) {
     const cells: Cell[] = []
-    for (let x = 0; x < W; x++) {
+    for (let x = 0; x < W2; x++) {
       const t = at(x, y)
       const b = at(x, y + 1)
       const cell: Cell = t ? { ch: '▀', color: t, bg: b } : b ? { ch: '▄', color: b } : { ch: ' ' }
@@ -299,6 +365,8 @@ export const register: Register = on => {
     if (saved) await update($, pet, () => saved)
     const savedVariant = Number((await $.store.get('variant')) ?? 0)
     await update($, variant, () => (Number.isFinite(savedVariant) ? savedVariant : 0))
+    const savedMini = await $.store.get('mini')
+    await update($, mini, () => (typeof savedMini === 'boolean' ? savedMini : true))
     await say($, 'idle', pick(LINES.hello))
 
     let n = 0
@@ -365,7 +433,9 @@ export const register: Register = on => {
     const b = belly(p.fedAt, now)
     const { Box, Button, Text } = $.ui.resolve(e)
     const v = VARIANTS[(await read($, variant)) % VARIANTS.length] ?? VARIANTS[0]!
-    const art = drawCat(f, v)
+    const small = await read($, mini)
+    const art = drawCat(f, v, small)
+    const floatColor = f.mood === 'shock' ? 'cyan' : f.mood === 'love' ? '#ff4d6d' : 'gray'
     const floats = LOOKS[f.mood].float
     const float = floats[f.frame % floats.length] ?? ''
     const isTyping = f.shown < f.line.length
@@ -384,14 +454,15 @@ export const register: Register = on => {
           ))}
         </Box>
         <Box flexDirection="column" paddingLeft={1}>
-          <Text color={f.mood === 'shock' ? 'cyan' : f.mood === 'love' ? '#ff4d6d' : 'gray'}>{float || ' '}</Text>
-          <Text> </Text>
+          {small ? null : <Text color={floatColor}>{float || ' '}</Text>}
+          {small ? null : <Text> </Text>}
           <Text>
             <Text dimColor>{'< '}</Text>
             {f.line.slice(0, f.shown)}
             <Text dimColor>{isTyping ? '▌' : ''}</Text>
+            {small && float ? <Text color={floatColor}>{` ${float}`}</Text> : null}
           </Text>
-          <Text> </Text>
+          {small ? null : <Text> </Text>}
           <Text dimColor>
             lvl {level(p.xp)} · belly {'█'.repeat(b)}
             {'░'.repeat(5 - b)} · pets {p.pets}
@@ -410,6 +481,19 @@ export const register: Register = on => {
             />
             <Text> </Text>
             <Button
+              key="size"
+              label={small ? 'size: mini' : 'size: big'}
+              hotkey="z"
+              plain
+              onPress={async () => {
+                const nextMini = !(await read($, mini))
+                await update($, mini, () => nextMini)
+                await $.store.set('mini', nextMini)
+                await say($, 'happy', nextMini ? 'smol glorp mode' : 'BIG GLORP')
+              }}
+            />
+            <Text> </Text>
+            <Button
               key="style"
               label={`style: ${v.name}`}
               hotkey="s"
@@ -418,7 +502,12 @@ export const register: Register = on => {
                 const nextVariant = ((await read($, variant)) + 1) % VARIANTS.length
                 await update($, variant, () => nextVariant)
                 await $.store.set('variant', nextVariant)
-                await say($, 'happy', pick(['new look. glorp!', 'shapeshifting complete', 'do you like this one?']))
+                const isSmol = VARIANTS[nextVariant]?.name === 'smol'
+                await say(
+                  $,
+                  isSmol ? 'sad' : 'happy',
+                  pick(isSmol ? ['guh.', 'guhhh', 'smol. tired. guh.'] : ['new look. glorp!', 'shapeshifting complete', 'do you like this one?']),
+                )
               }}
             />
           </Box>
