@@ -21,6 +21,8 @@ const pet = atom({ plugin: 'glorp', key: 'pet' } as const, { xp: 0, fedAt: 0, pe
 // eyes: the top-left pixel of each 3x3 eye; mouth: the top-left of the 4x2 mouth.
 type Variant = { name: string; body: string[]; eyes: [number, number][]; mouth: [number, number] }
 const VARIANTS: Variant[] = [
+  // Mogo, the living planet, is not a sprite: drawMogo paints him turning on his axis
+  { name: 'mogo', body: [], eyes: [], mouth: [0, 0] },
   {
     name: 'classic',
     body: [
@@ -196,7 +198,245 @@ const SKIN: Partial<Record<Mood, string>> = { sleep: '#6f9a45', sad: '#7fb07a' }
 
 type Cell = { ch: string; color?: string; bg?: string }
 
+// pixel rows -> terminal rows: each cell is two pixels stacked (▀ top over bottom); runs of equal cells merge
+const toCells = (W: number, H: number, at: (x: number, y: number) => string | undefined): Cell[][] => {
+  const rows: Cell[][] = []
+  for (let y = 0; y < H; y += 2) {
+    const cells: Cell[] = []
+    for (let x = 0; x < W; x++) {
+      const t = at(x, y)
+      const b = at(x, y + 1)
+      const cell: Cell = t ? { ch: '▀', color: t, bg: b } : b ? { ch: '▄', color: b } : { ch: ' ' }
+      const last = cells[cells.length - 1]
+      if (last && last.color === cell.color && last.bg === cell.bg && last.ch[0] === cell.ch) last.ch += cell.ch
+      else cells.push(cell)
+    }
+    rows.push(cells)
+  }
+  return rows
+}
+
+// ------------------------------------------------------------------ Mogo
+// The living planet: pale poles, a wide green band round his middle, and on it the white disc bearing the
+// lantern emblem (bar, ring, bar). His surface is a map wrapped round a sphere that turns, with his left
+// edge in shadow like the comics draw him. He has no face, so he emotes with the planet itself: how fast
+// he turns, the emblem's light, and weather, sparkles and the like in the space around him.
+// Planet: S pole, B band, X disc, Y emblem, K cloud (lowercase: the same in shadow).
+// Around and over him: Q halo / scan light, Z sparkle, F star, P heart, R rain, C storm cloud,
+// A aurora (a, its other shade), U ship, V ship's trail.
+const PLANET = {
+  big: {
+    n: 22,
+    band: 5.4, // half the band's height, in pixels
+    tilt: 1, // the band rises and falls this much round the planet
+    margin: [3, 2] as [number, number], // room around him for weather, sparkles, hearts and the ship: [x, y] pixels
+    heart: [
+      '..XXXXXX..',
+      '.XXXXXXXX.',
+      'XYYYXXYYYX',
+      'XYYYYYYYYX',
+      'XYYYYYYYYX',
+      'XXYYYYYYXX',
+      'XXXYYYYXXX',
+      'XXXXYYXXXX',
+      '.XXXXXXXX.',
+      '..XXXXXX..',
+    ],
+    emblem: [
+      '..XXXXXX..',
+      '.XXXXXXXX.',
+      'XYYYYYYYYX',
+      'XXYYYYYYXX',
+      'XXYYXXYYXX',
+      'XXYYXXYYXX',
+      'XXYYYYYYXX',
+      'XYYYYYYYYX',
+      '.XXXXXXXX.',
+      '..XXXXXX..',
+    ],
+    clouds: [[5, 1], [6, 1], [30, 2], [31, 2], [50, 19], [51, 19], [12, 18], [40, 20]] as [number, number][],
+  },
+  mini: {
+    n: 12,
+    band: 2.9,
+    tilt: 0.6,
+    margin: [2, 1] as [number, number],
+    heart: [
+      '.XXXX.',
+      'XYXXYX',
+      'XYYYYX',
+      'XYYYYX',
+      'XXYYXX',
+      '.XXXX.',
+    ],
+    emblem: [
+      '.XXXX.',
+      'XYYYYX',
+      'XYXXYX',
+      'XXYYXX',
+      'XYYYYX',
+      '.XXXX.',
+    ],
+    clouds: [[3, 1], [20, 10], [30, 1]] as [number, number][],
+  },
+}
+// a fixed pseudo-random number in [0, 1) for (i, j): sparkles and stars land in the same places each time
+const hash01 = (i: number, j: number) => (((Math.imul(i + 1, 73856093) ^ Math.imul(j + 1, 19349663)) >>> 0) % 1000) / 1000
+
+const IDLE_HOLD = 8 // idle: after each turn he stops for 4s, emblem toward you, and charges it
+
+const drawMogo = (f: Face, small: boolean): Cell[][] => {
+  const m = small ? PLANET.mini : PLANET.big
+  const mood = f.mood
+  const fr = f.frame
+  const N = m.n
+  const R = N / 2
+  const c = (N - 1) / 2
+  const L = Math.round(2 * Math.PI * R) // columns round the map: about one per pixel across his face
+  const [mx, my] = m.margin
+  const W = N + 2 * mx
+  const H = N + 2 * my
+  const art = mood === 'love' ? m.heart : m.emblem
+  const ew = art[0]!.length
+  const eh = art.length
+
+  // how he turns. A new mood can start him from a new angle; moods change on events, so that reads as a reaction.
+  const idleTurn = fr % (L + IDLE_HOLD)
+  const spin =
+    mood === 'idle' ? (idleTurn < L ? idleTurn : 0)
+    : mood === 'code' || mood === 'happy' ? (fr * 2) % L
+    : mood === 'think' ? Math.floor(fr / 2) % L
+    : mood === 'sad' ? Math.floor(fr / 3) % L
+    : mood === 'sleep' || mood === 'love' ? 0 // still, facing you
+    : fr % L
+  const charging = mood === 'idle' && idleTurn >= L
+  const shake = mood === 'shock' ? (fr % 2 ? 1 : -1) : 0
+  const pc = c + mx + shake // his centre on the canvas
+  const pr = c + my
+
+  const grid: string[][] = Array.from({ length: H }, () => Array<string>(W).fill('.'))
+  const onPlanet = (x: number, y: number) => grid[y]?.[x] !== undefined && grid[y]![x] !== '.'
+  const dot = (x: number, y: number, ch: string, over = false) => {
+    const xi = Math.round(x)
+    const yi = Math.round(y)
+    if (grid[yi]?.[xi] !== undefined && (over || grid[yi]![xi] === '.')) grid[yi]![xi] = ch
+  }
+
+  // the planet
+  const clouds = m.clouds.map(([cx, cy]) => [mood === 'think' ? (cx + fr) % L : cx, cy] as const)
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const dx = x - c
+      const dy = y - c
+      if (Math.hypot(dx, dy) > R - 0.2) continue
+      const nx = dx / R
+      const ny = dy / R
+      const across = Math.sqrt(Math.max(1e-6, 1 - ny * ny))
+      const lon = Math.asin(Math.max(-1, Math.min(1, nx / across)))
+      const col = (((Math.round((lon / (2 * Math.PI)) * L) + spin) % L) + L) % L
+      // coding: the band's edges ripple like the land is being reshaped
+      const ripple = mood === 'code' ? 0.9 * Math.sin(col * 0.8 + fr) : 0
+      let ch = 'S'
+      if (Math.abs(y - (c + m.tilt * Math.sin((col / L) * 2 * Math.PI))) <= m.band + ripple) ch = 'B'
+      const ec = col > L / 2 ? col - L : col // the emblem sits at longitude 0
+      const e = art[y - Math.round(c - (eh - 1) / 2)]?.[ec + Math.floor(ew / 2)]
+      if (e && e !== '.') ch = e
+      if (ch === 'S' && clouds.some(([cx, cy]) => cx === col && cy === y)) ch = 'K'
+      // light from the front right leaves a crescent of shadow on his left edge; asleep, he is all night side
+      const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny))
+      if (mood === 'sleep' || 0.45 * nx + 0.89 * nz < 0.05) ch = ch.toLowerCase()
+      const gx = x + mx + shake
+      if (grid[y + my]?.[gx] !== undefined) grid[y + my]![gx] = ch
+    }
+
+  // what happens on and around him
+  if (charging || mood === 'happy') {
+    // the power ring's glow: a flickering halo round his edge
+    for (let a = 0; a < 48; a++) {
+      const th = (a / 48) * 2 * Math.PI
+      if (charging && (a + fr) % 2) continue
+      dot(pc + (R + 0.6) * Math.cos(th), pr + (R + 0.6) * Math.sin(th), 'Q')
+    }
+  }
+  if (mood === 'idle' && !charging && Math.floor(fr / (L + IDLE_HOLD)) % 2 === 1) {
+    // every other turn, a ship flies past above him, trailing fire
+    const sx = (idleTurn * 1.5) % (W + 6) - 3
+    dot(sx, my - 1, 'U', true)
+    dot(sx - 1, my - 1, 'V', true)
+    dot(sx - 2, my - 1, 'V', true)
+  }
+  if (mood === 'read') {
+    // a scanning line sweeps down the planet
+    const row = (fr % N) + my
+    for (let x = 0; x < W; x++) if (onPlanet(x, row) && grid[row]![x] !== 'Y') grid[row]![x] = 'Q'
+  }
+  if (mood === 'happy') {
+    for (let i = 0; i < 4; i++) {
+      const x = Math.floor(hash01(i, fr) * W)
+      const y = Math.floor(hash01(fr, i) * H)
+      dot(x, y, 'Z')
+    }
+  }
+  if (mood === 'sleep') {
+    // stars twinkle round him; an aurora shimmers over his pole
+    for (let i = 0; i < 6; i++) if ((fr + i) % 3) dot(Math.floor(hash01(i, 7) * W), Math.floor(hash01(7, i) * H), 'F')
+    for (let x = 0; x < W; x++) {
+      const y = my + Math.round(1 + 0.8 * Math.sin(x * 0.7 + fr * 0.6))
+      if (onPlanet(x, y)) grid[y]![x] = (x + fr) % 3 ? 'A' : 'a'
+    }
+  }
+  if (mood === 'sad') {
+    // a storm cloud hangs over him and rains
+    const cw = Math.round(N * 0.6)
+    const cx0 = Math.round(pc - cw / 2)
+    for (let x = cx0; x < cx0 + cw; x++) dot(x, my - 1 >= 0 ? my - 1 : 0, 'C', true)
+    for (let x = cx0 + 1; x < cx0 + cw - 1; x++) dot(x, my, 'C', true)
+    for (let i = 0; i < 5; i++) {
+      const x = cx0 + 1 + Math.floor(hash01(i, 3) * (cw - 2))
+      const y = my + 1 + ((fr + i * 3) % (N - 2))
+      dot(x, y, 'R', true)
+    }
+  }
+  if (mood === 'love') {
+    // little hearts float up beside him
+    for (let i = 0; i < 4; i++) {
+      const x = i % 2 ? W - 1 - (i >> 1) : i >> 1
+      const y = H - 1 - ((fr + i * 5) % H)
+      dot(x, y, 'P', true)
+    }
+  }
+
+  // the emblem's light by mood
+  const emblem =
+    charging ? (fr % 2 ? '#7dff9a' : '#28a055')
+    : mood === 'think' ? (fr % 4 < 2 ? '#28a055' : '#5fd17f')
+    : mood === 'test' ? (fr % 2 ? '#e0b030' : '#28a055')
+    : mood === 'happy' ? '#9dff5a'
+    : mood === 'love' ? '#ff5c9a'
+    : mood === 'shock' ? (fr % 2 ? '#ff4d6d' : '#ffffff')
+    : mood === 'sad' ? '#5b8a6a'
+    : '#28a055'
+  const sad = mood === 'sad'
+  const paint: Record<string, string> = {
+    S: sad ? '#b9bfb8' : '#d7e1d2', s: '#7d8a7f',
+    B: sad ? '#4f8a63' : '#28a055', b: '#1d7340',
+    X: '#f2f5ee', x: '#a3aba2',
+    Y: emblem, y: mood === 'love' ? '#c2477a' : '#1d7340',
+    K: '#ffffff', k: '#8a90a0',
+    Q: '#9dffb5',
+    Z: fr % 2 ? '#fff6a8' : '#ffffff',
+    F: '#c8d0e0',
+    P: '#ff7aa8',
+    R: '#6fb6ff',
+    C: '#6b7280',
+    A: '#5fffc0', a: '#3fd0ff',
+    U: '#e8f0ff', V: '#ff9f1c',
+  }
+  return toCells(W, H, (x, y) => paint[grid[y]?.[x] ?? '.'])
+}
+
 const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
+  if (v.name === 'mogo') return drawMogo(f, small)
   const look = LOOKS[f.mood]
   const isBlink = f.blink && f.mood !== 'sleep' && f.mood !== 'happy' && f.mood !== 'love'
   const eyeName = isBlink ? 'shut' : (look.eyes[f.frame % look.eyes.length] ?? 'idle')
@@ -278,28 +518,13 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
     C: f.frame % 2 ? '#2aa6d6' : '#7fe3ff',
     R: '#ff4d6d',
   }
-  const at = (x: number, y: number) => paint[grid[y - sy]?.[x - sx] ?? '.']
-
-  const rows: Cell[][] = []
-  for (let y = 0; y < H2; y += 2) {
-    const cells: Cell[] = []
-    for (let x = 0; x < W2; x++) {
-      const t = at(x, y)
-      const b = at(x, y + 1)
-      const cell: Cell = t ? { ch: '▀', color: t, bg: b } : b ? { ch: '▄', color: b } : { ch: ' ' }
-      const last = cells[cells.length - 1]
-      if (last && last.color === cell.color && last.bg === cell.bg && last.ch[0] === cell.ch) last.ch += cell.ch
-      else cells.push(cell)
-    }
-    rows.push(cells)
-  }
-  return rows
+  return toCells(W2, H2, (x, y) => paint[grid[y - sy]?.[x - sx] ?? '.'])
 }
 
 // ---------------------------------------------------------------- his lines
 const pick = (xs: string[]) => xs[Math.floor(Math.random() * xs.length)] ?? ''
 
-const LINES = {
+const GLORP = {
   hello: ['glorp.', 'glorp glorp. (hello)', 'i have landed. what are we building', 'greetings, earth programmer.'],
   wake: ['glorp?? i was charging my antennae', 'mrrp. awake. mostly.'],
   fed: ['nom. prompts are delicious on this planet', 'glorp! fuel received'],
@@ -320,7 +545,43 @@ const LINES = {
   done: ['done. glorp.', 'your turn, earthling', 'mission complete :3', 'mrrp. what next'],
   pet: ['purrrrrglorp', ':3', 'antennae wiggling happily', 'you may continue petting'],
   sleep: ['zzz... glorp... zzz'],
+  levelUp: ['glorp grew to level'],
+  mini: ['smol glorp mode'],
+  big: ['BIG GLORP'],
+  restyle: ['new look. glorp!', 'shapeshifting complete', 'do you like this one?'],
 }
+type Lines = typeof GLORP
+
+// the living planet: slow, grand, always in the third person
+const MOGO: Lines = {
+  hello: ['mogo does not socialize. mogo will make an exception.', 'a small planet has entered your orbit.', 'mogo is here. mogo turns toward you.'],
+  wake: ['mogo stirs. the forests rustle.', 'mogo was not asleep. mogo was rotating.'],
+  fed: ['mogo absorbs your words like sunlight.', 'nourishment received. the forests grow.'],
+  think: ['mogo ponders.', 'mogo consults the core.', 'a weather system of thought is forming.', 'mogo is thinking at planetary speed.'],
+  read: ['mogo surveys the files from orbit.', 'mogo reads. slowly. at the speed of continents.', 'scanning the surface...'],
+  code: ['mogo reshapes the land.', 'tectonic edits in progress.', 'mogo writes. continents shift.'],
+  agent: ['mogo dispatches a satellite.', 'mogo summons the corps.'],
+  web: ['mogo listens to the signals of the cosmos.', 'searching the outer systems.'],
+  test: ['mogo awaits the verdict of the tests.', 'the tests orbit. mogo watches.'],
+  push: ['TO MAIN?? this changes the orbit of everything.', 'mogo braces for impact. it goes live.'],
+  bash: ['mogo rumbles the terminal.', 'seismic commands issued.', 'the core obeys.'],
+  denied: ['mogo was refused. mogo accepts this. slowly.'],
+  testFail: ['the tests have failed. a storm gathers.', 'red. like a dying star.'],
+  error: ['a quake. something broke.', 'mogo felt that.', 'that was not in the forecast.'],
+  testPass: ['all green. like mogo.', 'the tests pass. the forests sing.'],
+  pushed: ['it is done. live in ten rotations of your minute hand.'],
+  committed: ['committed to the planetary record.'],
+  done: ['mogo has finished.', 'your turn, small one.', 'the work is done. mogo rests.', 'mogo awaits.'],
+  pet: ['mogo is... fond of this.', 'the forests ripple happily.', 'a warm breeze crosses mogo.', 'you may continue. mogo permits it.'],
+  sleep: ['zzz... mogo dreams of nebulae... zzz'],
+  levelUp: ['mogo grew to level'],
+  mini: ['mogo, compact.'],
+  big: ['MOGO, FULL SIZE.'],
+  restyle: ['mogo has returned to orbit.'],
+}
+
+const isMogoLook = (i: number) => VARIANTS[i % VARIANTS.length]?.name === 'mogo'
+const lines = async ($: EngineInterface): Promise<Lines> => (isMogoLook(await read($, variant)) ? MOGO : GLORP)
 
 const level = (xp: number) => 1 + Math.floor(Math.sqrt(xp / 10))
 
@@ -338,7 +599,7 @@ async function gainXp($: EngineInterface, n: number) {
   const before = level((await read($, pet)).xp)
   await update($, pet, p => ({ ...p, xp: p.xp + n }))
   const after = level((await read($, pet)).xp)
-  if (after > before) $.ui.toast(`glorp grew to level ${after}!`)
+  if (after > before) $.ui.toast(`${pick((await lines($)).levelUp)} ${after}!`)
 }
 
 // one tick every 125ms: the typewriter moves on every tick, the body every fourth
@@ -351,9 +612,10 @@ async function tick($: EngineInterface, n: number) {
 
   let next: Face = isTyping ? { ...f, shown: Math.min(f.line.length, f.shown + 2) } : f
   if (isFrame) {
-    next = { ...next, frame: (f.frame + 1) % 120, blink: !f.blink && Math.random() < 0.15 }
+    // the counter wraps after ~5 days, so Mogo's spin never jumps in a normal session
+    next = { ...next, frame: (f.frame + 1) % 960_000, blink: !f.blink && Math.random() < 0.15 }
     if (f.mood !== 'sleep' && now - f.since > 10 * 60_000) {
-      next = { ...next, mood: 'sleep', line: pick(LINES.sleep), shown: 0, blink: false }
+      next = { ...next, mood: 'sleep', line: pick((await lines($)).sleep), shown: 0, blink: false }
     }
   }
   await update($, face, () => next)
@@ -367,7 +629,7 @@ export const register: Register = on => {
     await update($, variant, () => (Number.isFinite(savedVariant) ? savedVariant : 0))
     const savedMini = await $.store.get('mini')
     await update($, mini, () => (typeof savedMini === 'boolean' ? savedMini : true))
-    await say($, 'idle', pick(LINES.hello))
+    await say($, 'idle', pick((await lines($)).hello))
 
     let n = 0
     $.clock.every(125, () => {
@@ -385,7 +647,7 @@ export const register: Register = on => {
     await update($, pet, p => ({ ...p, fedAt: now }))
     await gainXp($, 1)
     await $.store.set('pet', await read($, pet))
-    await say($, 'think', pick(f.mood === 'sleep' ? LINES.wake : wasHungry ? LINES.fed : LINES.think))
+    await say($, 'think', pick(f.mood === 'sleep' ? (await lines($)).wake : wasHungry ? (await lines($)).fed : (await lines($)).think))
     return next(e)
   })
 
@@ -396,31 +658,31 @@ export const register: Register = on => {
     const isTest = /pytest|npm test|jest|vitest/.test(cmd)
     const isPush = /git push/.test(cmd)
 
-    if (t === 'Read' || t === 'Grep' || t === 'Glob') await say($, 'read', pick(LINES.read))
-    else if (t === 'Edit' || t === 'Write' || t === 'NotebookEdit') await say($, 'code', pick(LINES.code))
-    else if (t === 'Agent') await say($, 'happy', pick(LINES.agent))
-    else if (t === 'WebSearch' || t === 'WebFetch') await say($, 'read', pick(LINES.web))
-    else if (isTest) await say($, 'test', pick(LINES.test))
-    else if (isPush) await say($, 'shock', pick(LINES.push))
-    else if (t === 'Bash') await say($, 'code', pick(LINES.bash))
+    if (t === 'Read' || t === 'Grep' || t === 'Glob') await say($, 'read', pick((await lines($)).read))
+    else if (t === 'Edit' || t === 'Write' || t === 'NotebookEdit') await say($, 'code', pick((await lines($)).code))
+    else if (t === 'Agent') await say($, 'happy', pick((await lines($)).agent))
+    else if (t === 'WebSearch' || t === 'WebFetch') await say($, 'read', pick((await lines($)).web))
+    else if (isTest) await say($, 'test', pick((await lines($)).test))
+    else if (isPush) await say($, 'shock', pick((await lines($)).push))
+    else if (t === 'Bash') await say($, 'code', pick((await lines($)).bash))
 
     const ran = await next(e)
     await gainXp($, 1)
 
-    if (ran.deny !== undefined) await say($, 'sad', pick(LINES.denied))
-    else if (ran.isError) await say($, 'sad', pick(isTest ? LINES.testFail : LINES.error))
+    if (ran.deny !== undefined) await say($, 'sad', pick((await lines($)).denied))
+    else if (ran.isError) await say($, 'sad', pick(isTest ? (await lines($)).testFail : (await lines($)).error))
     else if (isTest) {
-      await say($, 'happy', pick(LINES.testPass))
+      await say($, 'happy', pick((await lines($)).testPass))
       await gainXp($, 5)
-    } else if (isPush) await say($, 'happy', pick(LINES.pushed))
-    else if (/git commit/.test(cmd)) await say($, 'happy', pick(LINES.committed))
+    } else if (isPush) await say($, 'happy', pick((await lines($)).pushed))
+    else if (/git commit/.test(cmd)) await say($, 'happy', pick((await lines($)).committed))
 
     return ran
   })
 
   on('turn.complete', async ($, e, next) => {
     const f = await read($, face)
-    if (f.mood !== 'sad') await say($, 'idle', pick(LINES.done))
+    if (f.mood !== 'sad') await say($, 'idle', pick((await lines($)).done))
     await $.store.set('pet', await read($, pet))
     return next(e)
   })
@@ -475,7 +737,7 @@ export const register: Register = on => {
               plain
               onPress={async () => {
                 await update($, pet, x => ({ ...x, pets: x.pets + 1 }))
-                await say($, 'love', pick(LINES.pet))
+                await say($, 'love', pick((await lines($)).pet))
                 await $.store.set('pet', await read($, pet))
               }}
             />
@@ -489,7 +751,8 @@ export const register: Register = on => {
                 const nextMini = !(await read($, mini))
                 await update($, mini, () => nextMini)
                 await $.store.set('mini', nextMini)
-                await say($, 'happy', nextMini ? 'smol glorp mode' : 'BIG GLORP')
+                const L = await lines($)
+                await say($, 'happy', pick(nextMini ? L.mini : L.big))
               }}
             />
             <Text> </Text>
@@ -506,7 +769,7 @@ export const register: Register = on => {
                 await say(
                   $,
                   isSmol ? 'sad' : 'happy',
-                  pick(isSmol ? ['guh.', 'guhhh', 'smol. tired. guh.'] : ['new look. glorp!', 'shapeshifting complete', 'do you like this one?']),
+                  pick(isSmol ? ['guh.', 'guhhh', 'smol. tired. guh.'] : (await lines($)).restyle),
                 )
               }}
             />
