@@ -28,6 +28,7 @@ type Variant = {
   sway?: boolean
   paint?: Record<string, string>
   skin?: Partial<Record<Mood, string>>
+  outline?: string // a one-pixel outline round the whole sprite in this colour, like an emote's
 }
 const VARIANTS: Variant[] = [
   // Mogo, the living planet, is not a sprite: drawMogo paints him turning on his axis
@@ -151,8 +152,11 @@ const VARIANTS: Variant[] = [
   // the Claude spark, also not a sprite: drawClaude paints its rays as they turn and pulse
   { name: 'claude', body: [], eyes: [], mouth: [0, 0] },
   {
-    // dggL, the destiny.gg heart emote: a blue chibi in a beanie whose black LED band reads DGG in cycling colours,
-    // pink blush, holding a card with a heart. U beanie, D its shade, K band, X LED, B blush, N card, H heart.
+    // dggL, the destiny.gg heart emote, drawn as DGG's blue mascot (as in CHEERSTINY, PEEKSTINY, POPPERS, ComfyBuddy):
+    // pale periwinkle skin, royal-blue hair falling in pointed strands over the forehead and down the sides, big dark
+    // eyes with a glint, rose blush, a navy outline round everything. In dggL it wears a beanie whose black LED band
+    // reads DGG in cycling colours and holds a card with a heart. U beanie, D its shade, K band, X LED, Y hair,
+    // Z hair shade, B blush, N card, H heart.
     name: 'dggL',
     body: [
       '....UUUUUUUUUUUU....',
@@ -161,10 +165,10 @@ const VARIANTS: Variant[] = [
       '.DKKXKXKXKKKXKKKKKD.',
       '.DKKXKXKXKXKXKXKKKD.',
       '.DKKXXKKKXXKKXXKKKD.',
-      'DGGGGGGGGGGGGGGGGGGD',
-      'GGGGGGGGGGGGGGGGGGGG',
-      'GGGGGGGGGGGGGGGGGGGG',
-      'GBBGGGGGGGGGGGGGGBBG',
+      'DYYYZYYYYYYYYZYYYYYD',
+      'YYGYGGGGYYYGGGGGYGYY',
+      'YGGGGGGGGYGGGGGGGGGY',
+      'YBBGGGGGGGGGGGGGGBBY',
       'GBBGGGGGGGGGGGGGGBBG',
       'GGGGGGGGGGGGGGGGGGGG',
       '.GGGGNNNNNNNNNNGGGG.',
@@ -175,8 +179,13 @@ const VARIANTS: Variant[] = [
     eyes: [[4, 7], [13, 7]],
     mouth: [8, 10],
     sway: false,
-    paint: { U: '#2f7fe0', D: '#1d4f9e', K: '#14161c', B: '#ff7f9a', N: '#f4f4f4', E: '#141a2e', M: '#1d2a4a' },
-    skin: { idle: '#5aa8ff', sleep: '#3f6fae', sad: '#6f93c0' },
+    outline: '#1b2132',
+    // colours sampled from the emotes themselves
+    paint: {
+      U: '#3092f8', D: '#0e458f', K: '#0a0a0c', Y: '#357af6', Z: '#2d57b3', B: '#d9707f', N: '#f6f6f2',
+      E: '#1b2132', M: '#1b2132',
+    },
+    skin: { idle: '#91b8e9', sleep: '#6f8fbd', sad: '#9aaecb' },
   },
 ]
 const PAD = 0 // no spare rows: he breathes in place instead of bobbing
@@ -661,7 +670,7 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
   let W2 = W
   let H2 = H
   if (small) {
-    const RANK = 'RCEPMTWXHB'
+    const RANK = 'RCEPMTWXHBY'
     grid = []
     for (let y = 0; y < v.body.length; y += 2) {
       const out: string[] = []
@@ -685,6 +694,24 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
     grid = [blank, ...grid.slice(0, k - 1), ...grid.slice(k)]
   }
 
+  // outline: pad one pixel all round, then every empty pixel touching the sprite becomes O
+  if (v.outline) {
+    const wide = (row: string[]) => ['.', ...row, '.']
+    const blankRow = Array<string>(W2 + 2).fill('.')
+    const padded = [blankRow, ...grid.map(wide), [...blankRow]]
+    const solid = (y: number, x: number) => {
+      const c = padded[y]?.[x]
+      return c !== undefined && c !== '.' && c !== 'O'
+    }
+    grid = padded.map((row, y) =>
+      row.map((c, x) =>
+        c === '.' && (solid(y - 1, x) || solid(y + 1, x) || solid(y, x - 1) || solid(y, x + 1)) ? 'O' : c,
+      ),
+    )
+    W2 += 2
+    H2 += 2
+  }
+
   const [mx0, my0] = look.motion[f.frame % look.motion.length] ?? [0, 0]
   // sideways jitter is too much at half width; keep only the bob
   const sx = small ? 0 : mx0
@@ -706,6 +733,7 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
     R: '#ff4d6d',
     X: led,
     H: f.mood === 'love' && f.frame % 2 ? '#ff7aa8' : '#e8193c',
+    O: v.outline,
     ...v.paint,
   }
   return toCells(W2, H2, (x, y) => paint[grid[y - sy]?.[x - sx] ?? '.'])
