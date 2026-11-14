@@ -7,7 +7,7 @@ A lil green alien cat that lives in the band above your Claude Code prompt and r
 - Glances around, blinks and breathes while idle; falls asleep (zZ) after 10 quiet minutes
 - Talks in a little typewriter speech bubble
 - Gains levels from activity, gets hungry if you don't prompt it, and keeps its stats between sessions
-- Press `p` to pet it, `z` to switch between mini (default) and big, `s` to cycle its eight looks: mogo (default), classic, chonk, antenna, derp, smol, claude and dggL
+- Press `p` to pet it, `z` to switch between mini (default) and big, `b` to switch buddy (glorp, mogo, claude, dggL), and `s` to cycle glorp's five looks (classic, chonk, antenna, derp, smol); the style button only shows for glorp, the others have one look each
 
 ## Mogo
 
@@ -29,7 +29,7 @@ The claude look is the orange Claude spark: a ring of uneven rays that turns and
 
 ## dggL
 
-dggL as DGG drew it on r/place 2022 (before the Nordic union gave it a viking helmet): blue swoopy hair, cyan face, dot eyes, a big smile, pink blush, hugging an orange heart, pixel for pixel in r/place's flat palette. Big mode is 30 columns x 16 rows; mini is the same art at half size. It blinks, shuts its eyes to sleep, breathes, shuffles, and its heart flashes pink when petted. It talks like a friendly chatter.
+dggL as DGG drew it on r/place 2022 (before the Nordic union gave it a viking helmet): blue swoopy hair, cyan face, dot eyes, a big smile, pink blush, hugging an orange heart, pixel for pixel in r/place's flat palette. Big mode is 30 columns x 16 rows; mini is the same art at half size. It blinks, breathes, shuffles, and its heart flashes pink when petted. It puts the heart down to type on a keyboard while Claude edits or runs commands, wears glasses while reading or searching, and pulls on a nightcap to sleep. It talks like a friendly chatter.
 
 ## Install
 
