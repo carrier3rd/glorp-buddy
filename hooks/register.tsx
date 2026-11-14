@@ -32,7 +32,7 @@ type Variant = {
   face?: boolean // false: no eyes or mouth drawn over the body (the art already has its face)
   blink?: { at: [number, number][]; to: string } // art with its own face: these pixels become `to` to shut the eyes
   pose?: (sprite: string[][], f: Face) => void // draws extras for a mood (keyboard, glasses, nightcap) onto the art
-  sextantMini?: boolean // mini mode draws the whole art in sextants (2x3 pixels a cell) instead of halving it
+  miniEyes?: { at: [number, number][]; ch: string } // mini mode: eye pixels put back after halving (blush can swallow them)
   mini?: Variant // drawn instead, at full size, in mini mode
 }
 // dggL's poses, drawn over the r/place art (30x32; eyes at 8-9,15-16 and 19-20,16-17, smile rows 17-19,
@@ -257,7 +257,7 @@ const VARIANTS: Variant[] = [
     // the top row of each eye turns to face to shut it, leaving a closed-eye line
     blink: { at: [[8, 15], [9, 15], [19, 16], [20, 16]], to: 'F' },
     pose: dgglPose,
-    sextantMini: true,
+    miniEyes: { at: [[4, 7], [10, 7]], ch: 'G' },
     // K keyboard, Q keys, A the key being pressed, N nightcap
     paint: {
       D: '#2450a4', E: '#3690ea', F: '#51e9f4', G: '#000000', B: '#ff99aa', W: '#ffffff', H: '#ff4500',
@@ -387,22 +387,13 @@ const hslHex = (h: number, s: number, l: number) => {
   return `#${f(0)}${f(8)}${f(4)}`
 }
 
-// pixel rows -> terminal rows: each cell is two pixels stacked (▀ top over bottom); runs of equal cells merge
+// pixel rows -> terminal rows, in sextants (2x3 pixels a character, see toSextants). Every look's art is drawn in
+// square pixels; sextant pixels are 3:4, so keep every column and three rows in four to hold its proportions.
+// Everything comes out about half the width and height the old half-blocks (1x2 pixels a character) took.
 const toCells = (W: number, H: number, at: (x: number, y: number) => string | undefined): Cell[][] => {
-  const rows: Cell[][] = []
-  for (let y = 0; y < H; y += 2) {
-    const cells: Cell[] = []
-    for (let x = 0; x < W; x++) {
-      const t = at(x, y)
-      const b = at(x, y + 1)
-      const cell: Cell = t ? { ch: '▀', color: t, bg: b } : b ? { ch: '▄', color: b } : { ch: ' ' }
-      const last = cells[cells.length - 1]
-      if (last && last.color === cell.color && last.bg === cell.bg && last.ch[0] === cell.ch) last.ch += cell.ch
-      else cells.push(cell)
-    }
-    rows.push(cells)
-  }
-  return rows
+  const rows = Math.max(1, Math.round(H * 0.75))
+  // which rows go: sampling at a quarter keeps rows 0 1 _ 3 4 5 _ 7..., which suits the faces (eyes and smiles survive)
+  return toSextants(W, rows, (x, y) => at(x, Math.min(H - 1, Math.floor(((y + 0.25) * H) / rows))))
 }
 
 // ------------------------------------------------------------------ Mogo
@@ -815,15 +806,6 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
     })
   v.pose?.(sprite, f)
 
-  // sextant mini: the full art at half the size. Sextant pixels are 3:4, so keep every column and three rows in four
-  if (small && v.sextantMini) {
-    const rows = Math.round(sprite.length * 0.75)
-    const squeezed = Array.from({ length: rows }, (_, i) => sprite[Math.min(sprite.length - 1, Math.floor(((i + 0.5) * sprite.length) / rows))]!)
-    const shift = 2 * (look.motion[f.frame % look.motion.length]?.[0] ?? 0)
-    const paint = spritePaint(f, v, look)
-    return toSextants(W, rows, (x, y) => paint[squeezed[y]?.[x - shift] ?? '.'])
-  }
-
   // mini: halve the sprite, each 2x2 block becoming one pixel. Face features win
   // over fur so the face survives; a block stays empty only when 3 of 4 pixels are.
   let grid = sprite
@@ -845,6 +827,11 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
     W2 = grid[0]?.length ?? 0
     H2 = grid.length
   }
+  if (small && v.miniEyes)
+    v.miniEyes.at.forEach(([x, y]) => {
+      const line = grid[y]
+      if (line) line[x] = isBlink || f.mood === 'sleep' ? (v.blink?.to ?? '.') : v.miniEyes!.ch
+    })
 
   // breathing: everything above the bottom two rows settles one pixel; the feet stay planted
   if (look.breath[f.frame % look.breath.length]) {
