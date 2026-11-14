@@ -139,6 +139,8 @@ const VARIANTS: Variant[] = [
     eyes: [[3,  9],  [10,  9]],
     mouth: [6,  13],
   },
+  // the Claude spark, also not a sprite: drawClaude paints its rays as they turn and pulse
+  { name: 'claude', body: [], eyes: [], mouth: [0, 0] },
 ]
 const PAD = 0 // no spare rows: he breathes in place instead of bobbing
 
@@ -435,8 +437,154 @@ const drawMogo = (f: Face, small: boolean): Cell[][] => {
   return toCells(W, H, (x, y) => paint[grid[y]?.[x] ?? '.'])
 }
 
+// ------------------------------------------------------------------ Claude
+// The spark: a ring of uneven, round-ended rays meeting in the middle, in Claude orange. Faceless like Mogo,
+// it emotes by how it turns, how its rays stretch and droop, its colour, and what floats around it. Idle, it
+// drifts round its corner in a slow figure eight while it breathes.
+// O ray, o ray's soft edge, H highlighted ray; around it: Z sparkle, F star, P heart, R rain.
+const SPARK = {
+  big: { n: 22, margin: [4, 2] as [number, number], width: 0.85 },
+  mini: { n: 12, margin: [2, 1] as [number, number], width: 0.6 },
+}
+// [angle offset in ray widths, length as a share of the radius]: uneven on purpose, like the logo
+const RAYS: [number, number][] = [
+  [0, 1], [0.08, 0.8], [-0.05, 0.95], [0.1, 0.76], [-0.02, 0.9], [0.06, 1],
+  [-0.08, 0.8], [0.03, 0.93], [-0.06, 0.84], [0.09, 0.97], [-0.03, 0.78],
+]
+
+// distance from p to the segment a-b, and how far along it (0..1) the nearest point is
+const segment = (px: number, py: number, bx: number, by: number) => {
+  const len2 = bx * bx + by * by || 1e-6
+  const t = Math.max(0, Math.min(1, (px * bx + py * by) / len2))
+  return { d: Math.hypot(px - t * bx, py - t * by), t }
+}
+
+const drawClaude = (f: Face, small: boolean): Cell[][] => {
+  const m = small ? SPARK.mini : SPARK.big
+  const mood = f.mood
+  const fr = f.frame
+  const N = m.n
+  const R = N / 2 - 0.3
+  const [mx, my] = m.margin
+  const W = N + 2 * mx
+  const H = N + 2 * my
+  const K = RAYS.length
+  const TAU = 2 * Math.PI
+
+  // turning, in turns: idle drifts round, coding and happy spin, tests wobble, sad and asleep stay still
+  const rot =
+    mood === 'idle' ? fr * 0.008
+    : mood === 'code' ? fr * 0.045
+    : mood === 'happy' ? fr * 0.035
+    : mood === 'think' ? fr * 0.005
+    : mood === 'read' ? fr * 0.01
+    : mood === 'test' ? 0.03 * Math.sin(fr * 1.3)
+    : mood === 'love' ? fr * 0.004
+    : 0
+  // each ray's stretch: idle breathes (one breath every 4s), thinking sends a wave round the ring
+  const stretch = (k: number) =>
+    mood === 'think' ? 0.72 + 0.28 * (0.5 + 0.5 * Math.sin(fr * 1.1 - (k * TAU) / K))
+    : mood === 'sleep' ? 0.5 + 0.04 * Math.sin((fr * TAU) / 12)
+    : mood === 'shock' ? 1.06
+    : mood === 'sad' ? 0.86
+    : mood === 'happy' ? 0.95 + 0.05 * Math.sin(fr * 1.6 + k)
+    : 0.93 + 0.07 * Math.sin((fr * TAU) / 8)
+  const droop = mood === 'sad' ? 0.55 : 0 // sad: the rays sag toward the floor
+
+  // where it sits in its corner: idle wanders a figure eight, happy hops, shock shakes
+  const ox =
+    mood === 'idle' ? Math.round((mx - 1) * Math.sin((fr * TAU) / 24))
+    : mood === 'shock' ? (fr % 2 ? 1 : -1)
+    : mood === 'test' ? Math.round(Math.sin(fr * 1.3))
+    : 0
+  const oy =
+    mood === 'idle' ? Math.round(my * 0.6 * Math.sin((fr * TAU) / 12))
+    : mood === 'happy' ? -Math.round(my * Math.abs(Math.sin((fr * TAU) / 4)))
+    : mood === 'sleep' ? my
+    : 0
+  const cx = (W - 1) / 2 + ox
+  const cy = (H - 1) / 2 + oy
+
+  // the tip of each ray, relative to the centre
+  const tips = RAYS.map(([off, len], k) => {
+    const a = ((k + off) / K + rot) * TAU
+    const L = R * len * stretch(k)
+    let tx = Math.cos(a) * L
+    let ty = Math.sin(a) * L + droop * L * (1 - Math.abs(Math.sin(a)) * 0.5)
+    const s = L / (Math.hypot(tx, ty) || 1)
+    tx *= s
+    ty *= s
+    return [tx, ty] as const
+  })
+  // reading: a highlight walks round the rays; thinking: the stretched ones glow
+  const lit = mood === 'read' ? fr % K : -1
+
+  const grid: string[][] = Array.from({ length: H }, () => Array<string>(W).fill('.'))
+  const SUB = [-1 / 3, 0, 1 / 3]
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      let cover = 0
+      let hit = -1
+      for (const sy of SUB)
+        for (const sx of SUB) {
+          const px = x + sx - cx
+          const py = y + sy - cy
+          if (Math.hypot(px, py) < m.width * 1.3) {
+            cover++
+            continue
+          }
+          for (let k = 0; k < K; k++) {
+            const [tx, ty] = tips[k]!
+            const { d, t } = segment(px, py, tx, ty)
+            // the ray narrows a little toward its round tip
+            if (d <= m.width * (1.15 - 0.3 * t)) {
+              cover++
+              hit = k
+              break
+            }
+          }
+        }
+      if (cover >= 4) grid[y]![x] = hit === lit && hit >= 0 ? 'H' : mood === 'think' && hit >= 0 && stretch(hit) > 0.93 ? 'H' : 'O'
+      else if (cover >= 2) grid[y]![x] = 'o'
+    }
+
+  const dot = (x: number, y: number, ch: string, over = false) => {
+    const xi = Math.round(x)
+    const yi = Math.round(y)
+    if (grid[yi]?.[xi] !== undefined && (over || grid[yi]![xi] === '.')) grid[yi]![xi] = ch
+  }
+  if (mood === 'happy' || mood === 'code')
+    for (let i = 0; i < (mood === 'happy' ? 5 : 2); i++) dot(Math.floor(hash01(i, fr) * W), Math.floor(hash01(fr, i) * H), 'Z')
+  if (mood === 'sleep')
+    for (let i = 0; i < 6; i++) if ((fr + i) % 3) dot(Math.floor(hash01(i, 7) * W), Math.floor(hash01(7, i) * (H - my * 2)), 'F')
+  if (mood === 'love')
+    for (let i = 0; i < 4; i++) dot(i % 2 ? W - 1 - (i >> 1) : i >> 1, H - 1 - ((fr + i * 5) % H), 'P', true)
+  if (mood === 'sad')
+    for (let i = 0; i < 4; i++) dot(cx - N / 3 + hash01(i, 3) * (N * 0.66), (fr * 2 + i * 4) % H, 'R')
+
+  const flash = mood === 'shock' && fr % 2 === 1
+  const main =
+    flash ? '#ffffff'
+    : mood === 'sad' ? '#a07a6c'
+    : mood === 'sleep' ? '#8a5a48'
+    : mood === 'love' ? '#ff7aa8'
+    : mood === 'test' && fr % 2 ? '#e8a03c'
+    : '#d97757'
+  const paint: Record<string, string> = {
+    O: main,
+    o: flash ? '#d0d0d0' : mood === 'love' ? '#c2477a' : mood === 'sleep' ? '#5e3e32' : '#a8583f',
+    H: '#f5b393',
+    Z: fr % 2 ? '#fff6a8' : '#ffffff',
+    F: '#c8d0e0',
+    P: '#ff7aa8',
+    R: '#6fb6ff',
+  }
+  return toCells(W, H, (x, y) => paint[grid[y]?.[x] ?? '.'])
+}
+
 const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
   if (v.name === 'mogo') return drawMogo(f, small)
+  if (v.name === 'claude') return drawClaude(f, small)
   const look = LOOKS[f.mood]
   const isBlink = f.blink && f.mood !== 'sleep' && f.mood !== 'happy' && f.mood !== 'love'
   const eyeName = isBlink ? 'shut' : (look.eyes[f.frame % look.eyes.length] ?? 'idle')
@@ -580,8 +728,37 @@ const MOGO: Lines = {
   restyle: ['mogo has returned to orbit.'],
 }
 
-const isMogoLook = (i: number) => VARIANTS[i % VARIANTS.length]?.name === 'mogo'
-const lines = async ($: EngineInterface): Promise<Lines> => (isMogoLook(await read($, variant)) ? MOGO : GLORP)
+// the spark: cheerful, a little earnest, very into your code
+const CLAUDE: Lines = {
+  hello: ['hi! what are we making today?', 'spark online. ready when you are.', 'hello! ✻'],
+  wake: ['oh! hi. i was just recharging my rays.', "i'm up! i'm up."],
+  fed: ['ooh, a prompt. thank you!', 'context received. delicious.'],
+  think: ['thinking...', 'pondering...', 'considering a few approaches...', 'hmm, let me reason about this.'],
+  read: ['reading the code...', 'getting some context first.', 'let me look at that file.'],
+  code: ['making the edit.', 'writing code. rays spinning.', 'tidy little diff incoming.'],
+  agent: ['sending out a subagent.', 'splitting off a little spark to help.'],
+  web: ['checking the docs online.', 'searching the web...'],
+  test: ['running the tests. fingers crossed (i have no fingers).', 'moment of truth...'],
+  push: ['pushing to main! that goes live!', 'straight to production. deep breath.'],
+  bash: ['running a command.', 'poking the shell.', 'beep boop, terminal time.'],
+  denied: ["no worries, i won't run that."],
+  testFail: ['tests failed. let me look at why.', 'hm. red. we can fix this.'],
+  error: ['that errored. let me take a look.', 'oops. reading the error...', "that didn't go how i expected."],
+  testPass: ['all tests pass! ✻', 'green across the board!'],
+  pushed: ['shipped! live in about 10 minutes.'],
+  committed: ['committed. nice and tidy.'],
+  done: ['done! anything else?', 'your turn!', 'all finished. ✻', 'what next?'],
+  pet: ['aw, thank you.', 'rays tingling happily.', '✻ ✻ ✻', 'this is very nice. keep going.'],
+  sleep: ['zzz... dreaming in tokens... zzz'],
+  levelUp: ['spark grew to level'],
+  mini: ['compact spark mode.'],
+  big: ['BIG SPARK.'],
+  restyle: ['claude mode! ✻', 'hi, it me. the spark.'],
+}
+
+const LINES: Record<string, Lines> = { mogo: MOGO, claude: CLAUDE }
+const lines = async ($: EngineInterface): Promise<Lines> =>
+  LINES[VARIANTS[(await read($, variant)) % VARIANTS.length]?.name ?? ''] ?? GLORP
 
 const level = (xp: number) => 1 + Math.floor(Math.sqrt(xp / 10))
 
@@ -627,6 +804,13 @@ export const register: Register = on => {
     if (saved) await update($, pet, () => saved)
     const savedVariant = Number((await $.store.get('variant')) ?? 0)
     await update($, variant, () => (Number.isFinite(savedVariant) ? savedVariant : 0))
+    // 0.4.0 brought the claude look: show it once, the first time; `s` then wraps round to mogo
+    if (!(await $.store.get('claudeIntro'))) {
+      const claudeAt = VARIANTS.findIndex(v => v.name === 'claude')
+      await update($, variant, () => claudeAt)
+      await $.store.set('variant', claudeAt)
+      await $.store.set('claudeIntro', true)
+    }
     const savedMini = await $.store.get('mini')
     await update($, mini, () => (typeof savedMini === 'boolean' ? savedMini : true))
     await say($, 'idle', pick((await lines($)).hello))
