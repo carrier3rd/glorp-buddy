@@ -31,6 +31,7 @@ type Variant = {
   outline?: string // a one-pixel outline round the whole sprite in this colour, like an emote's
   face?: boolean // false: no eyes or mouth drawn over the body (the art already has its face)
   blink?: { at: [number, number][]; to: string } // art with its own face: these pixels become `to` to shut the eyes
+  miniEyes?: { at: [number, number][]; ch: string } // mini mode: eye pixels put back after halving (blush can swallow them)
   mini?: Variant // drawn instead, at full size, in mini mode
 }
 const VARIANTS: Variant[] = [
@@ -200,6 +201,7 @@ const VARIANTS: Variant[] = [
     sway: false,
     // the top row of each eye turns to face to shut it, leaving a closed-eye line
     blink: { at: [[8, 15], [9, 15], [19, 16], [20, 16]], to: 'F' },
+    miniEyes: { at: [[4, 7], [10, 7]], ch: 'G' },
     paint: { D: '#2450a4', E: '#3690ea', F: '#51e9f4', G: '#000000', B: '#ff99aa', W: '#ffffff', H: '#ff4500' },
   },
 ]
@@ -720,6 +722,11 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
     W2 = grid[0]?.length ?? 0
     H2 = grid.length
   }
+  if (small && v.miniEyes)
+    v.miniEyes.at.forEach(([x, y]) => {
+      const line = grid[y]
+      if (line) line[x] = isBlink ? (v.blink?.to ?? '.') : v.miniEyes!.ch
+    })
 
   // breathing: everything above the bottom two rows settles one pixel; the feet stay planted
   if (look.breath[f.frame % look.breath.length]) {
