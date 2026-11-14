@@ -29,7 +29,7 @@ The claude look is the orange Claude spark: a ring of uneven rays that turns and
 
 ## dggL
 
-The destiny.gg heart emote. Big mode is the real emote pixel for pixel (33x35, so it stands 18 rows tall, about twice the other looks), because the art turns to mush when shrunk. Its LED band cycles through the colour wheel like the emote, dims when it sleeps, and it breathes and shuffles like the others. Mini mode shows a hand-drawn version of DGG's blue mascot (pale skin, royal-blue hair strands, glinting eyes, blush, a beanie whose LED band spells DGG, a heart) that blinks, glances around and gets heart eyes when petted. It talks like a friendly chatter.
+dggL as DGG drew it on r/place 2022 (before the Nordic union gave it a viking helmet): blue swoopy hair, cyan face, dot eyes, a big smile, pink blush, hugging an orange heart, pixel for pixel in r/place's flat palette. Big mode is 30 columns x 16 rows; mini is the same art at half size. It blinks, shuts its eyes to sleep, breathes, shuffles, and its heart flashes pink when petted. It talks like a friendly chatter.
 
 ## Install
 
