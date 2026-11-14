@@ -29,7 +29,7 @@ The claude look is the orange Claude spark: a ring of uneven rays that turns and
 
 ## dggL
 
-The destiny.gg heart emote as a buddy: a blue chibi in a beanie whose black LED band spells DGG in colours that cycle round the wheel, pink blush, holding a card with a red heart. It uses the cat's face, so it blinks, glances around, breathes, grins, frowns and gets heart eyes when petted (the card's heart flashes pink too). It talks like a friendly chatter.
+The destiny.gg heart emote as a buddy, drawn as DGG's blue mascot (the one in CHEERSTINY, PEEKSTINY, POPPERS and ComfyBuddy): pale periwinkle skin, royal-blue hair in pointed strands over the forehead, rose blush and a navy outline, with colours sampled from the emotes. As in dggL it wears a beanie whose black LED band spells DGG in colours that cycle round the wheel, and holds a card with a red heart. It uses the cat's face, so it blinks, glances around, breathes, grins, frowns and gets heart eyes when petted (the card's heart flashes pink too). It talks like a friendly chatter.
 
 ## Install
 
