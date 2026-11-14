@@ -30,6 +30,7 @@ type Variant = {
   skin?: Partial<Record<Mood, string>>
   outline?: string // a one-pixel outline round the whole sprite in this colour, like an emote's
   face?: boolean // false: no eyes or mouth drawn over the body (the art already has its face)
+  blink?: { at: [number, number][]; to: string } // art with its own face: these pixels become `to` to shut the eyes
   mini?: Variant // drawn instead, at full size, in mini mode
 }
 const VARIANTS: Variant[] = [
@@ -154,96 +155,52 @@ const VARIANTS: Variant[] = [
   // the Claude spark, also not a sprite: drawClaude paints its rays as they turn and pulse
   { name: 'claude', body: [], eyes: [], mouth: [0, 0] },
   {
-    // dggL, the destiny.gg heart emote, pixel for pixel: frame 0 of the real 33x35 emote (48 colours), drawn at native
-    // size because the art turns to mush when shrunk. Digits 1-9 are the LED band, by the original's brightness; the
-    // band cycles colour like the emote. Mini mode shows the hand-drawn mascot below instead.
+    // dggL as DGG drew it on r/place 2022 (atlas entry tydq8m, canvas around x 336-365, y 78-110, before the Nordic
+    // union gave it a viking helmet): blue swoopy hair, cyan face, dot eyes, a big smile, pink blush, hugging an
+    // orange heart, in r/place's flat palette. 30x32 pixels. D/E hair and jacket, F face, G black, B blush, W white,
+    // H heart (flashes pink when petted).
     name: 'dggL',
     body: [
-      '..............ABBBCBBA...........',
-      '..........BCDEFGGHHHGFDB.........',
-      '........CEGHHGEDBBBBDFHFC........',
-      '.......EGGECAIJJKKKKJICHHFEDDB...',
-      '......LLMDIKNNKKKKKKKKJAEHHHHGC..',
-      '.....PQQRSLMEAIKKKKKKKKKITAADHF..',
-      '.....PPPPQQUVSLWEAIJKKKKKKNYZHG..',
-      '.....PPPP11431SUVSLWGBIJKKNaaFGD.',
-      '....PPPPPR277422221bVSLWcBTJNEHE.',
-      '....QPPPP1257536666331dSQSLWcMMF.',
-      '.CEcLRVQV1477446674452763bQVVbSL.',
-      '.EHGBFWLb1111366774442663bPPPPeQS',
-      '..GHFATBEcWfSRS1221354563PPPPPPPS',
-      '...GHFTZaagahiWL111112231VPPPPPPS',
-      '...EHEagYgggYYgZCGWfSj111PPPPPPPS',
-      '...EHDggghfkYggggggghiWfdRVVQPPPS',
-      '...FHilmnoRkYYgggYYYpWWahqWLSbQP.',
-      '...FHinnnnkghipYYphghVdppgghDMLL.',
-      '...EHHmnnnpYiViahrdhpikmnmmnkGG..',
-      '....GHonnnpYqSbddVfaYYsnnnnniHF..',
-      '....FHGmnmgYgifSbfiqqgmnnnmiHHM..',
-      '.....GHimkkiiWfdSffrdWmnnmiHHMS..',
-      '.....FHHidrrokllstturvrmoHHHGLQP.',
-      '......FHMftwwwwwwwwwoVbLcHHG..PP.',
-      '.......FMfttutttssswkVSSMGHF.QPP.',
-      '.......DMdsliouuortwlLLSFBHG.RPP.',
-      '.......FGDoqiotukllgZqBiAIEHFLePP',
-      '......DHCIoZoxputwthooZxqKBHG..PP',
-      '......FHCJqZqqgwwwuhqZZoZKIGHE...',
-      '......GHTKZZqTtwwwwgToZJKKJEHF...',
-      '......GFIJITqgwwwwwwtoqIJKKCHF...',
-      '.....DHEZqIEiuuuwwtlkrETIKKAHG...',
-      '.....DHEqoZCfrrrkuoVVVSWcIKTHG...',
-      '......FDJhZKofSxvrrQUPVQxk..FE...',
-      '............hxxfffSfSfSxx........',
+      '............DDDDDDDD..........',
+      '.........DDDDDDDDDDDDD........',
+      '.......DDDDDDEEEEEEDDDD.......',
+      '......DDDDDEEEEEEEEEDDDDDDD...',
+      '.....DDDEEEEEEEEEEEEEEDDDDDD..',
+      '.....DDEEEEEEEEEEEEEEEEEEEDDD.',
+      'DD...DDEEEEEEEEEEEEEEEEEEEEDD.',
+      'DDDDDDDEEEEEEEEEEEEEEEEEEEEDD.',
+      'DDDDDDEEEEEEEEEEEEEEEEEEEEEDD.',
+      'DDDEEEEEEEDDDDEEEEEEEEEEEEEDDD',
+      '.DDDEEEDDDDDDDDEEEEEDDDEEEEDDD',
+      '.DDDDDDDDDFFFDDDEEDDDDDDEEEDDD',
+      '..DDDDDFFFFFFFDDDDDDFFFDDEEEDD',
+      '...DDFFFFFFFFFFFFFFFFFFFDDEEDD',
+      '...DDFFFFFFFFFFFFFFFFFFFFDDDD.',
+      '...DDFFFGGFFFFFFFFFFFFFFFFDD..',
+      '...DDBFBGGFFFFFFFFFGGFFFFFDD..',
+      '...DDBBBBBFGGFFFGGFGGBBBFBDD..',
+      '....DDBBBBFGGGGGGGFFFBBBBBDD..',
+      '....DDBBBFFFGGGGGFFFFBBBBDD...',
+      '.....DDBFFFFFFFFFGFFFBBBDD....',
+      '......DDFGGGFFFFFGGGFFBDD.....',
+      '.......DGGGGGGFGGGGGGDDDD.....',
+      '.......DGGHHGGGGGHHHGGDDD.....',
+      '.......DGHWWWGGGHHHHGGEDDD....',
+      '......DDDDDDWHHHHHDDDDEEDD....',
+      '......DDDEEDDHHHHDDEEDDEDD....',
+      '.....DDEEEEEDHHHHDEEEEDEDD....',
+      '.....DDEEEEDDHHHHDDEEEEEEDD...',
+      '.....DEEEEDDHHHHH.DDEEEEEDD...',
+      '.....DEEEED..HHH...DEEEEEDD...',
+      '....DDEEEEE...H...EEEEEEEDD...',
     ],
     eyes: [],
     mouth: [0, 0],
     face: false,
     sway: false,
-    paint: {
-      A: '#206ecd', B: '#1d66c0', C: '#1a5fb8', D: '#185aac', E: '#1654a2', F: '#114c9a', G: '#0f4793',
-      H: '#0e458f', I: '#2b85ea', J: '#2f91f6', K: '#3093f9', L: '#071424', M: '#0b3873', N: '#3497fb',
-      P: '#010101', Q: '#020000', R: '#010102', S: '#06080a', T: '#2475d6', U: '#020100', V: '#000000',
-      W: '#223755', Y: '#83c2fb', Z: '#3887e6', a: '#65aaed', b: '#030304', c: '#0e4184', d: '#0f151c',
-      e: '#010100', f: '#1e1d21', g: '#87b9f4', h: '#5b8dc8', i: '#405782', j: '#000001', k: '#6b7081',
-      l: '#908f9e', m: '#c5657f', n: '#f05e70', o: '#655b79', p: '#8fadd5', q: '#4072ba', r: '#383136',
-      s: '#b7b5b9', t: '#ccd1d8', u: '#edeeee', v: '#000101', w: '#fffffe', x: '#75263a',
-    },
-    mini: {
-      // dggL, the destiny.gg heart emote, drawn as DGG's blue mascot (as in CHEERSTINY, PEEKSTINY, POPPERS, ComfyBuddy):
-      // pale periwinkle skin, royal-blue hair falling in pointed strands over the forehead and down the sides, big dark
-      // eyes with a glint, rose blush, a navy outline round everything. In dggL it wears a beanie whose black LED band
-      // reads DGG in cycling colours and holds a card with a heart. U beanie, D its shade, K band, X LED, Y hair,
-      // Z hair shade, B blush, N card, H heart.
-      name: 'dggL-mini',
-      body: [
-        '....UUUUUUUUUUUU....',
-        '..DUUUUUUUUUUUUUUD..',
-        '.DKKXXKKKXXKKXXKKKD.',
-        '.DKKXKXKXKKKXKKKKKD.',
-        '.DKKXKXKXKXKXKXKKKD.',
-        '.DKKXXKKKXXKKXXKKKD.',
-        'DYYYZYYYYYYYYZYYYYYD',
-        'YYGYGGGGYYYGGGGGYGYY',
-        'YGGGGGGGGYGGGGGGGGGY',
-        'YBBGGGGGGGGGGGGGGBBY',
-        'GBBGGGGGGGGGGGGGGBBG',
-        'GGGGGGGGGGGGGGGGGGGG',
-        '.GGGGNNNNNNNNNNGGGG.',
-        '.GGGGNNHHNHHNNNGGGG.',
-        '..GGGNNHHHHHNNNGGG..',
-        '...GGNNNHHHNNNNGG...',
-      ],
-      eyes: [[4, 7], [13, 7]],
-      mouth: [8, 10],
-      sway: false,
-      outline: '#1b2132',
-      // colours sampled from the emotes themselves
-      paint: {
-        U: '#3092f8', D: '#0e458f', K: '#0a0a0c', Y: '#357af6', Z: '#2d57b3', B: '#d9707f', N: '#f6f6f2',
-        E: '#1b2132', M: '#1b2132',
-      },
-      skin: { idle: '#91b8e9', sleep: '#6f8fbd', sad: '#9aaecb' },
-    },
+    // the top row of each eye turns to face to shut it, leaving a closed-eye line
+    blink: { at: [[8, 15], [9, 15], [19, 16], [20, 16]], to: 'F' },
+    paint: { D: '#2450a4', E: '#3690ea', F: '#51e9f4', G: '#000000', B: '#ff99aa', W: '#ffffff', H: '#ff4500' },
   },
 ]
 const PAD = 0 // no spare rows: he breathes in place instead of bobbing
@@ -735,6 +692,12 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
       })
     })
   }
+  // art with its own face shuts its eyes for blinks and sleep
+  if (v.blink && (isBlink || f.mood === 'sleep'))
+    v.blink.at.forEach(([x, y]) => {
+      const line = sprite[y]
+      if (line) line[x] = v.blink!.to
+    })
 
   // mini: halve the sprite, each 2x2 block becoming one pixel. Face features win
   // over fur so the face survives; a block stays empty only when 3 of 4 pixels are.
@@ -808,13 +771,10 @@ const spritePaint = (f: Face, v: Variant, look: Look): Record<string, string | u
   R: '#ff4d6d',
   // dggL's LED band: one colour at a time, cycling round the wheel like the emote; asleep it glows dim
   X: hslHex((f.frame * 40) % 360, 1, f.mood === 'sleep' ? 0.3 : 0.6),
-  // the native dggL's LED pixels: 1-9 by the original's brightness, all in the cycling colour
-  ...Object.fromEntries(
-    [1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => [String(k), hslHex((f.frame * 40) % 360, 1, (k / 9) * (f.mood === 'sleep' ? 0.35 : 0.75))]),
-  ),
-  H: f.mood === 'love' && f.frame % 2 ? '#ff7aa8' : '#e8193c',
   O: v.outline,
   ...v.paint,
+  // the heart flashes pink when petted, whatever colour the look gives it
+  H: f.mood === 'love' && f.frame % 2 ? '#ff7aa8' : (v.paint?.H ?? '#e8193c'),
 })
 
 // ---------------------------------------------------------------- his lines
