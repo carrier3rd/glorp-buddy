@@ -29,7 +29,7 @@ The claude look is the orange Claude spark: a ring of uneven rays that turns and
 
 ## dggL
 
-The destiny.gg heart emote as a buddy, drawn as DGG's blue mascot (the one in CHEERSTINY, PEEKSTINY, POPPERS and ComfyBuddy): pale periwinkle skin, royal-blue hair in pointed strands over the forehead, rose blush and a navy outline, with colours sampled from the emotes. As in dggL it wears a beanie whose black LED band spells DGG in colours that cycle round the wheel, and holds a red heart. It's drawn with sextant characters (🬀-🬻, 2x3 pixels per character), so it has three times the detail of the half-block looks in the same space: 40x24 pixels big, 20x13 mini (hand-drawn). Each character can show only two colours, so the band, eyes, mouth and heart are lined up with the character grid. It blinks, glances around, closes its eyes when happy, gets pink heart eyes when petted (its heart flashes pink too), and its LEDs dim when it sleeps. Needs a font with Unicode 13 sextants (Cascadia, GNOME Terminal and most current terminals). It talks like a friendly chatter.
+The destiny.gg heart emote. Big mode is the real emote pixel for pixel (33x35, so it stands 18 rows tall, about twice the other looks), because the art turns to mush when shrunk. Its LED band cycles through the colour wheel like the emote, dims when it sleeps, and it breathes and shuffles like the others. Mini mode shows a hand-drawn version of DGG's blue mascot (pale skin, royal-blue hair strands, glinting eyes, blush, a beanie whose LED band spells DGG, a heart) that blinks, glances around and gets heart eyes when petted. It talks like a friendly chatter.
 
 ## Install
 
