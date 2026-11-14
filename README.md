@@ -9,6 +9,10 @@ A lil green alien cat that lives in the band above your Claude Code prompt and r
 - Gains levels from activity, gets hungry if you don't prompt it, and keeps its stats between sessions
 - Press `p` to pet it, `z` to switch between mini (default) and big, `b` to switch buddy (glorp, mogo, claude, dggL), and `s` to cycle glorp's five looks (classic, chonk, antenna, derp, smol); the style button only shows for glorp, the others have one look each
 
+## Drawn in sextants
+
+Every buddy is drawn with sextant characters (🬀-🬻), which split a character into 2x3 pixels, so they take about half the width and height the old half-blocks did with the same detail. Big glorp is about 10x4 characters, Mogo and Claude about 15x7, dggL 15x8. Your terminal font needs Unicode 13 sextants (Cascadia, GNOME Terminal and most current terminals have them).
+
 ## Mogo
 
 The default look is a chibi Mogo, the living planet: pale poles, a green band round his middle and the lantern emblem on a white disc, turning slowly on his axis. He has no face, so he emotes with the planet itself, and while he's out every line is in his own voice (third person, planetary).
@@ -29,7 +33,7 @@ The claude look is the orange Claude spark: a ring of uneven rays that turns and
 
 ## dggL
 
-dggL as DGG drew it on r/place 2022 (before the Nordic union gave it a viking helmet): blue swoopy hair, cyan face, dot eyes, a big smile, pink blush, hugging an orange heart, pixel for pixel in r/place's flat palette. Big mode is 30 columns x 16 rows in half-blocks; mini is the whole design in sextant characters (🬀-🬻, 2x3 pixels a character) at 15 columns x 8 rows, so nothing is lost at half size (needs a font with Unicode 13 sextants, which most current terminals have). It blinks, breathes, shuffles, and its heart flashes pink when petted. It puts the heart down to type on a keyboard while Claude edits or runs commands, wears glasses while reading or searching, and pulls on a nightcap to sleep. It talks like a friendly chatter.
+dggL as DGG drew it on r/place 2022 (before the Nordic union gave it a viking helmet): blue swoopy hair, cyan face, dot eyes, a big smile, pink blush, hugging an orange heart, pixel for pixel in r/place's flat palette. Big mode is 15 columns x 8 rows; mini is half that. It blinks, breathes, shuffles, and its heart flashes pink when petted. It puts the heart down to type on a keyboard while Claude edits or runs commands, wears glasses while reading or searching, and pulls on a nightcap to sleep. It talks like a friendly chatter.
 
 ## Install
 
