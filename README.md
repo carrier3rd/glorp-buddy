@@ -7,7 +7,7 @@ A lil green alien cat that lives in the band above your Claude Code prompt and r
 - Glances around, blinks and breathes while idle; falls asleep (zZ) after 10 quiet minutes
 - Talks in a little typewriter speech bubble
 - Gains levels from activity, gets hungry if you don't prompt it, and keeps its stats between sessions
-- Press `p` to pet it, `z` to switch between mini (default) and big, `s` to cycle its seven looks: mogo (default), classic, chonk, antenna, derp, smol and claude
+- Press `p` to pet it, `z` to switch between mini (default) and big, `s` to cycle its eight looks: mogo (default), classic, chonk, antenna, derp, smol, claude and dggL
 
 ## Mogo
 
@@ -26,6 +26,10 @@ The claude look is the orange Claude spark: a ring of uneven rays that turns and
 - Coding: spins fast with a sparkle or two. Tests: wobbles and flickers amber. Happy: spins and hops, with sparkles
 - Sad: faded, rays drooping, in the rain. Shocked: rays at full stretch, shaking and flashing white
 - Asleep: curled small at the bottom of its corner under the stars. Petted: turns pink, with hearts
+
+## dggL
+
+The destiny.gg heart emote as a buddy: a blue chibi in a beanie whose black LED band spells DGG in colours that cycle round the wheel, pink blush, holding a card with a red heart. It uses the cat's face, so it blinks, glances around, breathes, grins, frowns and gets heart eyes when petted (the card's heart flashes pink too). It talks like a friendly chatter.
 
 ## Install
 
