@@ -31,8 +31,8 @@ type Variant = {
   outline?: string // a one-pixel outline round the whole sprite in this colour, like an emote's
   face?: boolean // false: no eyes or mouth drawn over the body (the art already has its face)
   blink?: { at: [number, number][]; to: string } // art with its own face: these pixels become `to` to shut the eyes
-  miniEyes?: { at: [number, number][]; ch: string } // mini mode: eye pixels put back after halving (blush can swallow them)
   pose?: (sprite: string[][], f: Face) => void // draws extras for a mood (keyboard, glasses, nightcap) onto the art
+  sextantMini?: boolean // mini mode draws the whole art in sextants (2x3 pixels a cell) instead of halving it
   mini?: Variant // drawn instead, at full size, in mini mode
 }
 // dggL's poses, drawn over the r/place art (30x32; eyes at 8-9,15-16 and 19-20,16-17, smile rows 17-19,
@@ -256,8 +256,8 @@ const VARIANTS: Variant[] = [
     sway: false,
     // the top row of each eye turns to face to shut it, leaving a closed-eye line
     blink: { at: [[8, 15], [9, 15], [19, 16], [20, 16]], to: 'F' },
-    miniEyes: { at: [[4, 7], [10, 7]], ch: 'G' },
     pose: dgglPose,
+    sextantMini: true,
     // K keyboard, Q keys, A the key being pressed, N nightcap
     paint: {
       D: '#2450a4', E: '#3690ea', F: '#51e9f4', G: '#000000', B: '#ff99aa', W: '#ffffff', H: '#ff4500',
@@ -322,6 +322,59 @@ const LOOKS: Record<Mood, Look> = {
 const SKIN: Partial<Record<Mood, string>> = { sleep: '#6f9a45', sad: '#7fb07a' }
 
 type Cell = { ch: string; color?: string; bg?: string }
+
+// ------------------------------------------------------------------ sextants
+// A sextant character (U+1FB00-1FB3B) splits a cell into 2x3 near-square pixels: three times the half-blocks' detail
+// in the same space. A cell still shows only two colours (foreground and background), so each 2x3 block keeps the two
+// colours that lose the least, and every pixel takes the nearer of them. Sprites drawn for sextants line their
+// features up with the 2x3 blocks so nothing is lost.
+const rgbOf = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
+const dist2 = (a: string | undefined, b: string | undefined) => {
+  if (a === b) return 0
+  if (a === undefined || b === undefined) return 3 * 160 * 160 // keep the transparent edge unless colour clearly wins
+  const [p, q] = [rgbOf(a), rgbOf(b)]
+  return (p[0]! - q[0]!) ** 2 + (p[1]! - q[1]!) ** 2 + (p[2]! - q[2]!) ** 2
+}
+const sextantChar = (bits: number) =>
+  bits === 0 ? ' '
+  : bits === 63 ? '█'
+  : bits === 21 ? '▌'
+  : bits === 42 ? '▐'
+  : String.fromCodePoint(0x1fb00 + bits - 1 - (bits > 21 ? 1 : 0) - (bits > 42 ? 1 : 0))
+
+const toSextants = (W: number, H: number, at: (x: number, y: number) => string | undefined): Cell[][] => {
+  const rows: Cell[][] = []
+  for (let y = 0; y < H; y += 3) {
+    const cells: Cell[] = []
+    for (let x = 0; x < W; x += 2) {
+      // pixel k of the block is column k % 2, row k / 2; bit k marks the sextant
+      const px = [0, 1, 2, 3, 4, 5].map(k => at(x + (k % 2), y + (k >> 1)))
+      const kinds = [...new Set(px)]
+      let pair: (string | undefined)[] = kinds
+      if (kinds.length > 2) {
+        let best = Infinity
+        for (let i = 0; i < kinds.length; i++)
+          for (let j = i + 1; j < kinds.length; j++) {
+            const e = px.reduce((s, c) => s + Math.min(dist2(c, kinds[i]), dist2(c, kinds[j])), 0)
+            if (e < best) [best, pair] = [e, [kinds[i], kinds[j]]]
+          }
+      }
+      // the foreground is a real colour; the background is the other colour, or nothing
+      const fg = pair.find(c => c !== undefined)
+      const bg = pair.find(c => c !== fg)
+      let bits = 0
+      px.forEach((c, k) => {
+        if (fg !== undefined && dist2(c, fg) <= dist2(c, bg)) bits |= 1 << k
+      })
+      const cell: Cell = fg === undefined ? { ch: ' ' } : { ch: sextantChar(bits), color: fg, bg }
+      const last = cells[cells.length - 1]
+      if (last && last.color === cell.color && last.bg === cell.bg) last.ch += cell.ch
+      else cells.push(cell)
+    }
+    rows.push(cells)
+  }
+  return rows
+}
 
 // '#rrggbb' for a hue
 const hslHex = (h: number, s: number, l: number) => {
@@ -762,6 +815,15 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
     })
   v.pose?.(sprite, f)
 
+  // sextant mini: the full art at half the size. Sextant pixels are 3:4, so keep every column and three rows in four
+  if (small && v.sextantMini) {
+    const rows = Math.round(sprite.length * 0.75)
+    const squeezed = Array.from({ length: rows }, (_, i) => sprite[Math.min(sprite.length - 1, Math.floor(((i + 0.5) * sprite.length) / rows))]!)
+    const shift = 2 * (look.motion[f.frame % look.motion.length]?.[0] ?? 0)
+    const paint = spritePaint(f, v, look)
+    return toSextants(W, rows, (x, y) => paint[squeezed[y]?.[x - shift] ?? '.'])
+  }
+
   // mini: halve the sprite, each 2x2 block becoming one pixel. Face features win
   // over fur so the face survives; a block stays empty only when 3 of 4 pixels are.
   let grid = sprite
@@ -783,11 +845,6 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
     W2 = grid[0]?.length ?? 0
     H2 = grid.length
   }
-  if (small && v.miniEyes)
-    v.miniEyes.at.forEach(([x, y]) => {
-      const line = grid[y]
-      if (line) line[x] = isBlink ? (v.blink?.to ?? '.') : v.miniEyes!.ch
-    })
 
   // breathing: everything above the bottom two rows settles one pixel; the feet stay planted
   if (look.breath[f.frame % look.breath.length]) {

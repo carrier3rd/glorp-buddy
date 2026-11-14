@@ -29,7 +29,7 @@ The claude look is the orange Claude spark: a ring of uneven rays that turns and
 
 ## dggL
 
-dggL as DGG drew it on r/place 2022 (before the Nordic union gave it a viking helmet): blue swoopy hair, cyan face, dot eyes, a big smile, pink blush, hugging an orange heart, pixel for pixel in r/place's flat palette. Big mode is 30 columns x 16 rows; mini is the same art at half size. It blinks, breathes, shuffles, and its heart flashes pink when petted. It puts the heart down to type on a keyboard while Claude edits or runs commands, wears glasses while reading or searching, and pulls on a nightcap to sleep. It talks like a friendly chatter.
+dggL as DGG drew it on r/place 2022 (before the Nordic union gave it a viking helmet): blue swoopy hair, cyan face, dot eyes, a big smile, pink blush, hugging an orange heart, pixel for pixel in r/place's flat palette. Big mode is 30 columns x 16 rows in half-blocks; mini is the whole design in sextant characters (🬀-🬻, 2x3 pixels a character) at 15 columns x 8 rows, so nothing is lost at half size (needs a font with Unicode 13 sextants, which most current terminals have). It blinks, breathes, shuffles, and its heart flashes pink when petted. It puts the heart down to type on a keyboard while Claude edits or runs commands, wears glasses while reading or searching, and pulls on a nightcap to sleep. It talks like a friendly chatter.
 
 ## Install
 
