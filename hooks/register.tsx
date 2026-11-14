@@ -19,7 +19,16 @@ const pet = atom({ plugin: 'glorp', key: 'pet' } as const, { xp: 0, fedAt: 0, pe
 // Four looks, each 16 pixels tall; each character is two pixels stacked (▀ top
 // over bottom). G fur, D ear shade, A antenna, T antenna tip, L paw, P nose.
 // eyes: the top-left pixel of each 3x3 eye; mouth: the top-left of the 4x2 mouth.
-type Variant = { name: string; body: string[]; eyes: [number, number][]; mouth: [number, number] }
+// sway: whether the top row sways like antenna tips; paint/skin: this look's own colours over the cat's
+type Variant = {
+  name: string
+  body: string[]
+  eyes: [number, number][]
+  mouth: [number, number]
+  sway?: boolean
+  paint?: Record<string, string>
+  skin?: Partial<Record<Mood, string>>
+}
 const VARIANTS: Variant[] = [
   // Mogo, the living planet, is not a sprite: drawMogo paints him turning on his axis
   { name: 'mogo', body: [], eyes: [], mouth: [0, 0] },
@@ -141,6 +150,34 @@ const VARIANTS: Variant[] = [
   },
   // the Claude spark, also not a sprite: drawClaude paints its rays as they turn and pulse
   { name: 'claude', body: [], eyes: [], mouth: [0, 0] },
+  {
+    // dggL, the destiny.gg heart emote: a blue chibi in a beanie whose black LED band reads DGG in cycling colours,
+    // pink blush, holding a card with a heart. U beanie, D its shade, K band, X LED, B blush, N card, H heart.
+    name: 'dggL',
+    body: [
+      '....UUUUUUUUUUUU....',
+      '..DUUUUUUUUUUUUUUD..',
+      '.DKKXXKKKXXKKXXKKKD.',
+      '.DKKXKXKXKKKXKKKKKD.',
+      '.DKKXKXKXKXKXKXKKKD.',
+      '.DKKXXKKKXXKKXXKKKD.',
+      'DGGGGGGGGGGGGGGGGGGD',
+      'GGGGGGGGGGGGGGGGGGGG',
+      'GGGGGGGGGGGGGGGGGGGG',
+      'GBBGGGGGGGGGGGGGGBBG',
+      'GBBGGGGGGGGGGGGGGBBG',
+      'GGGGGGGGGGGGGGGGGGGG',
+      '.GGGGNNNNNNNNNNGGGG.',
+      '.GGGGNNHHNHHNNNGGGG.',
+      '..GGGNNHHHHHNNNGGG..',
+      '...GGNNNHHHNNNNGG...',
+    ],
+    eyes: [[4, 7], [13, 7]],
+    mouth: [8, 10],
+    sway: false,
+    paint: { U: '#2f7fe0', D: '#1d4f9e', K: '#14161c', B: '#ff7f9a', N: '#f4f4f4', E: '#141a2e', M: '#1d2a4a' },
+    skin: { idle: '#5aa8ff', sleep: '#3f6fae', sad: '#6f93c0' },
+  },
 ]
 const PAD = 0 // no spare rows: he breathes in place instead of bobbing
 
@@ -600,7 +637,7 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
     const nx = x < W / 2 ? x - spread : x + spread
     if (c !== '.' && nx >= 0 && nx < W) tips[nx] = c
   })
-  sprite[0] = tips
+  if (v.sway !== false) sprite[0] = tips
 
   v.eyes.forEach(([x0, y0]) => {
     ;(EYES[eyeName] ?? EYES.idle!).forEach((row, dy) => {
@@ -624,7 +661,7 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
   let W2 = W
   let H2 = H
   if (small) {
-    const RANK = 'RCEPMTW'
+    const RANK = 'RCEPMTWXHB'
     grid = []
     for (let y = 0; y < v.body.length; y += 2) {
       const out: string[] = []
@@ -652,7 +689,9 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
   // sideways jitter is too much at half width; keep only the bob
   const sx = small ? 0 : mx0
   const sy = my0
-  const fur = SKIN[f.mood] ?? '#8fd14f'
+  const fur = v.skin ? (v.skin[f.mood] ?? v.skin.idle!) : (SKIN[f.mood] ?? '#8fd14f')
+  // dggL's LED band: one colour at a time, cycling round the wheel like the emote; asleep it glows dim
+  const led = `hsl(${(f.frame * 40) % 360}, 100%, ${f.mood === 'sleep' ? 30 : 60}%)`
   const paint: Record<string, string | undefined> = {
     G: fur,
     D: '#5a9a2a',
@@ -665,6 +704,9 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
     M: '#2f4a1c',
     C: f.frame % 2 ? '#2aa6d6' : '#7fe3ff',
     R: '#ff4d6d',
+    X: led,
+    H: f.mood === 'love' && f.frame % 2 ? '#ff7aa8' : '#e8193c',
+    ...v.paint,
   }
   return toCells(W2, H2, (x, y) => paint[grid[y - sy]?.[x - sx] ?? '.'])
 }
@@ -756,7 +798,35 @@ const CLAUDE: Lines = {
   restyle: ['claude mode! ✻', 'hi, it me. the spark.'],
 }
 
-const LINES: Record<string, Lines> = { mogo: MOGO, claude: CLAUDE }
+// dggL: a friendly chatter, all hearts
+const DGGL: Lines = {
+  hello: ['dggL', 'hi chat dggL', 'dggL dggL dggL', 'oh hey, a stream!'],
+  wake: ['huh?? was i timed out', "i'm here i'm here dggL"],
+  fed: ['dggL thanks for the prompt', 'ooh content'],
+  think: ['hmmm...', 'chat is thinking...', 'cooking...', 'let him cook'],
+  read: ['reading the docs (rare)', 'checking the sources...', 'reading chat... i mean the code'],
+  code: ['typing in chat', 'writing code dggL', 'tap tap tap'],
+  agent: ['calling in the mods', 'sending a chatter'],
+  web: ['googling it real quick', 'checking the wiki'],
+  test: ['running the tests... chat pray', 'tests running, hands off'],
+  push: ['PUSHING TO MAIN, chat it goes live!!', 'straight to prod?? dggL'],
+  bash: ['running a command', 'poking the terminal', 'beep boop'],
+  denied: ['ok ok, not running that'],
+  testFail: ['tests failed... sadge', 'red chat. so much red.'],
+  error: ['uh oh. it broke.', 'that errored chat', 'not like this'],
+  testPass: ['ALL GREEN dggL', 'tests pass! W'],
+  pushed: ['shipped! dggL'],
+  committed: ['committed dggL'],
+  done: ['done! dggL', 'your turn', 'gg', 'what next chat?'],
+  pet: ['dggL', 'dggL dggL', 'aww dggL', 'more pets pls'],
+  sleep: ['zzz... dggL... zzz'],
+  levelUp: ['dggL grew to level'],
+  mini: ['smol dggL'],
+  big: ['BIG dggL'],
+  restyle: ['dggL', 'hi chat! dggL'],
+}
+
+const LINES: Record<string, Lines> = { mogo: MOGO, claude: CLAUDE, dggL: DGGL }
 const lines = async ($: EngineInterface): Promise<Lines> =>
   LINES[VARIANTS[(await read($, variant)) % VARIANTS.length]?.name ?? ''] ?? GLORP
 
@@ -804,12 +874,13 @@ export const register: Register = on => {
     if (saved) await update($, pet, () => saved)
     const savedVariant = Number((await $.store.get('variant')) ?? 0)
     await update($, variant, () => (Number.isFinite(savedVariant) ? savedVariant : 0))
-    // 0.4.0 brought the claude look: show it once, the first time; `s` then wraps round to mogo
-    if (!(await $.store.get('claudeIntro'))) {
-      const claudeAt = VARIANTS.findIndex(v => v.name === 'claude')
-      await update($, variant, () => claudeAt)
-      await $.store.set('variant', claudeAt)
-      await $.store.set('claudeIntro', true)
+    // a new look is shown once, the first time it loads (0.4.0 claude, 0.5.0 dggL); `s` then cycles as usual
+    for (const [look, key] of [['claude', 'claudeIntro'], ['dggL', 'dgglIntro']] as const) {
+      if (await $.store.get(key)) continue
+      const at = VARIANTS.findIndex(v => v.name === look)
+      await update($, variant, () => at)
+      await $.store.set('variant', at)
+      await $.store.set(key, true)
     }
     const savedMini = await $.store.get('mini')
     await update($, mini, () => (typeof savedMini === 'boolean' ? savedMini : true))
