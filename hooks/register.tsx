@@ -32,8 +32,63 @@ type Variant = {
   face?: boolean // false: no eyes or mouth drawn over the body (the art already has its face)
   blink?: { at: [number, number][]; to: string } // art with its own face: these pixels become `to` to shut the eyes
   miniEyes?: { at: [number, number][]; ch: string } // mini mode: eye pixels put back after halving (blush can swallow them)
+  pose?: (sprite: string[][], f: Face) => void // draws extras for a mood (keyboard, glasses, nightcap) onto the art
   mini?: Variant // drawn instead, at full size, in mini mode
 }
+// dggL's poses, drawn over the r/place art (30x32; eyes at 8-9,15-16 and 19-20,16-17, smile rows 17-19,
+// hands and heart rows 21-31): typing while coding, glasses while reading, a nightcap while asleep
+const dgglPose = (s: string[][], f: Face) => {
+  const put = (x: number, y: number, c: string) => {
+    if (s[y]?.[x] !== undefined) s[y]![x] = c
+  }
+  const row = (y: number, x0: number, x1: number, c: string) => {
+    for (let x = x0; x <= x1; x++) put(x, y, c)
+  }
+  if (f.mood === 'code') {
+    // put the heart away and type: a keyboard across the bottom, one hand down on the keys each beat, a key lit
+    // (the black around the heart is its hands; they come off it too: chin first, then jacket)
+    s.forEach((line, y) =>
+      line.forEach((c, x) => {
+        if (y === 21 && c === 'G') put(x, y, 'F')
+        else if (y > 21 && (c === 'H' || c === 'W' || c === 'G')) put(x, y, 'E')
+      }),
+    )
+    row(27, 4, 25, 'K')
+    for (const y of [28, 29]) for (let x = 5; x <= 24; x++) put(x, y, (x - (y === 29 ? 1 : 0)) % 3 ? 'Q' : 'K')
+    put(4, 28, 'K'), put(25, 28, 'K'), put(4, 29, 'K'), put(25, 29, 'K')
+    row(30, 4, 25, 'K')
+    const lit = 5 + ((f.frame * 7) % 20)
+    if (s[28]?.[lit] === 'Q') put(lit, 28, 'A')
+    const left = f.frame % 2 === 0
+    // a hand: four fingers of face colour in a black outline, the sleeve above; the down hand sits on the keys
+    for (const [x0, down] of [[7, left], [18, !left]] as const) {
+      const y = down ? 27 : 25
+      row(y - 1, x0, x0 + 4, 'G')
+      put(x0, y, 'G'), row(y, x0 + 1, x0 + 3, 'F'), put(x0 + 4, y, 'G')
+      row(y + 1, x0, x0 + 4, 'G')
+    }
+  }
+  if (f.mood === 'read') {
+    // glasses: a light frame round each eye (black would melt into the eyes and smile), a bridge, arms to the hair
+    const lens = (x0: number, y0: number) => {
+      row(y0, x0, x0 + 4, 'Q'), row(y0 + 3, x0, x0 + 4, 'Q')
+      put(x0, y0 + 1, 'Q'), put(x0, y0 + 2, 'Q'), put(x0 + 4, y0 + 1, 'Q'), put(x0 + 4, y0 + 2, 'Q')
+    }
+    lens(6, 14), lens(17, 15)
+    row(16, 11, 16, 'Q')
+    row(15, 4, 5, 'Q'), row(16, 22, 24, 'Q')
+  }
+  if (f.mood === 'sleep') {
+    // a nightcap flopping to the right with a pompom; the big smile becomes a small sleepy mouth
+    const cap: [number, number, number][] = [[0, 23, 25], [1, 20, 25], [2, 16, 24], [3, 12, 23], [4, 9, 22], [5, 7, 22]]
+    for (const [y, x0, x1] of cap) row(y, x0, x1, 'N')
+    row(6, 6, 23, 'W')
+    for (const [x, y] of [[26, 0], [27, 0], [26, 1], [27, 1], [28, 1]] as const) put(x, y, 'W')
+    for (let y = 17; y <= 19; y++) for (let x = 11; x <= 17; x++) if (s[y]?.[x] === 'G') put(x, y, 'F')
+    row(18, 13, 15, 'G')
+  }
+}
+
 const VARIANTS: Variant[] = [
   // Mogo, the living planet, is not a sprite: drawMogo paints him turning on his axis
   { name: 'mogo', body: [], eyes: [], mouth: [0, 0] },
@@ -202,7 +257,12 @@ const VARIANTS: Variant[] = [
     // the top row of each eye turns to face to shut it, leaving a closed-eye line
     blink: { at: [[8, 15], [9, 15], [19, 16], [20, 16]], to: 'F' },
     miniEyes: { at: [[4, 7], [10, 7]], ch: 'G' },
-    paint: { D: '#2450a4', E: '#3690ea', F: '#51e9f4', G: '#000000', B: '#ff99aa', W: '#ffffff', H: '#ff4500' },
+    pose: dgglPose,
+    // K keyboard, Q keys, A the key being pressed, N nightcap
+    paint: {
+      D: '#2450a4', E: '#3690ea', F: '#51e9f4', G: '#000000', B: '#ff99aa', W: '#ffffff', H: '#ff4500',
+      K: '#2b2f3a', Q: '#c9ced8', A: '#ffd635', N: '#6a5cff',
+    },
   },
 ]
 const PAD = 0 // no spare rows: he breathes in place instead of bobbing
@@ -700,6 +760,7 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
       const line = sprite[y]
       if (line) line[x] = v.blink!.to
     })
+  v.pose?.(sprite, f)
 
   // mini: halve the sprite, each 2x2 block becoming one pixel. Face features win
   // over fur so the face survives; a block stays empty only when 3 of 4 pixels are.
@@ -900,6 +961,16 @@ const DGGL: Lines = {
 }
 
 const LINES: Record<string, Lines> = { mogo: MOGO, claude: CLAUDE, dggL: DGGL }
+
+// the mascots: `b` switches between them; only glorp has several looks, which `s` cycles
+const BUDDIES: { name: string; looks: string[] }[] = [
+  { name: 'glorp', looks: ['classic', 'chonk', 'antenna', 'derp', 'smol'] },
+  { name: 'mogo', looks: ['mogo'] },
+  { name: 'claude', looks: ['claude'] },
+  { name: 'dggL', looks: ['dggL'] },
+]
+const lookIndex = (name: string) => Math.max(0, VARIANTS.findIndex(v => v.name === name))
+const buddyOf = (look: string) => BUDDIES.find(b => b.looks.includes(look)) ?? BUDDIES[0]!
 const lines = async ($: EngineInterface): Promise<Lines> =>
   LINES[VARIANTS[(await read($, variant)) % VARIANTS.length]?.name ?? ''] ?? GLORP
 
@@ -1023,6 +1094,7 @@ export const register: Register = on => {
     const b = belly(p.fedAt, now)
     const { Box, Button, Text } = $.ui.resolve(e)
     const v = VARIANTS[(await read($, variant)) % VARIANTS.length] ?? VARIANTS[0]!
+    const buddy = buddyOf(v.name)
     const small = await read($, mini)
     const art = drawCat(f, v, small)
     const floatColor = f.mood === 'shock' ? 'cyan' : f.mood === 'love' ? '#ff4d6d' : 'gray'
@@ -1085,22 +1157,46 @@ export const register: Register = on => {
             />
             <Text> </Text>
             <Button
-              key="style"
-              label={`style: ${v.name}`}
-              hotkey="s"
+              key="buddy"
+              label={`buddy: ${buddy.name}`}
+              hotkey="b"
               plain
               onPress={async () => {
-                const nextVariant = ((await read($, variant)) + 1) % VARIANTS.length
+                const i = BUDDIES.indexOf(buddyOf(VARIANTS[(await read($, variant)) % VARIANTS.length]?.name ?? ''))
+                const nextBuddy = BUDDIES[(i + 1) % BUDDIES.length]!
+                // glorp comes back in the look you last picked for it
+                const saved = String((await $.store.get('glorpLook')) ?? '')
+                const look = nextBuddy.looks.includes(saved) ? saved : nextBuddy.looks[0]!
+                const nextVariant = lookIndex(look)
                 await update($, variant, () => nextVariant)
                 await $.store.set('variant', nextVariant)
-                const isSmol = VARIANTS[nextVariant]?.name === 'smol'
-                await say(
-                  $,
-                  isSmol ? 'sad' : 'happy',
-                  pick(isSmol ? ['guh.', 'guhhh', 'smol. tired. guh.'] : (await lines($)).restyle),
-                )
+                await say($, 'happy', pick((await lines($)).hello))
               }}
             />
+            {buddy.looks.length > 1 ? <Text key="gap"> </Text> : null}
+            {buddy.looks.length > 1 ? (
+              <Button
+                key="style"
+                label={`style: ${v.name}`}
+                hotkey="s"
+                plain
+                onPress={async () => {
+                  const looks = buddyOf(VARIANTS[(await read($, variant)) % VARIANTS.length]?.name ?? '').looks
+                  const at = looks.indexOf(VARIANTS[(await read($, variant)) % VARIANTS.length]?.name ?? '')
+                  const look = looks[(at + 1) % looks.length]!
+                  const nextVariant = lookIndex(look)
+                  await update($, variant, () => nextVariant)
+                  await $.store.set('variant', nextVariant)
+                  await $.store.set('glorpLook', look)
+                  const isSmol = look === 'smol'
+                  await say(
+                    $,
+                    isSmol ? 'sad' : 'happy',
+                    pick(isSmol ? ['guh.', 'guhhh', 'smol. tired. guh.'] : (await lines($)).restyle),
+                  )
+                }}
+              />
+            ) : null}
           </Box>
         </Box>
       </Box>
