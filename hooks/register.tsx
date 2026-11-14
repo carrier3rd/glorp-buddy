@@ -29,15 +29,8 @@ type Variant = {
   paint?: Record<string, string>
   skin?: Partial<Record<Mood, string>>
   outline?: string // a one-pixel outline round the whole sprite in this colour, like an emote's
-  sextant?: { big: Sprite; mini: Sprite } // drawn with sextant characters instead of half-blocks (see toSextants)
-}
-// a sextant sprite: body rows, where its eyes and mouth go, and its own eye and mouth shapes by name
-type Sprite = {
-  body: string[]
-  eyes: [number, number][]
-  mouth: [number, number]
-  eyeSet: Record<string, string[]>
-  mouthSet: Record<string, string[]>
+  face?: boolean // false: no eyes or mouth drawn over the body (the art already has its face)
+  mini?: Variant // drawn instead, at full size, in mini mode
 }
 const VARIANTS: Variant[] = [
   // Mogo, the living planet, is not a sprite: drawMogo paints him turning on his axis
@@ -161,88 +154,96 @@ const VARIANTS: Variant[] = [
   // the Claude spark, also not a sprite: drawClaude paints its rays as they turn and pulse
   { name: 'claude', body: [], eyes: [], mouth: [0, 0] },
   {
-    // dggL, the destiny.gg heart emote, drawn as DGG's blue mascot (as in CHEERSTINY, PEEKSTINY, POPPERS, ComfyBuddy):
-    // pale periwinkle skin, royal-blue hair falling in pointed strands over the forehead and down the sides, big dark
-    // eyes with a glint, rose blush, a navy outline round everything. In dggL it wears a beanie whose black LED band
-    // reads DGG in cycling colours and holds a heart. Drawn in sextants: 40x24 big, 20x13 mini, the band, eyes, mouth
-    // and heart lined up with the 2x3 blocks (after the outline's one-pixel pad). U beanie, Q its highlight, D its
-    // shade, K band, X LED, Y hair, Z hair shade, B blush, J jacket, H heart.
+    // dggL, the destiny.gg heart emote, pixel for pixel: frame 0 of the real 33x35 emote (48 colours), drawn at native
+    // size because the art turns to mush when shrunk. Digits 1-9 are the LED band, by the original's brightness; the
+    // band cycles colour like the emote. Mini mode shows the hand-drawn mascot below instead.
     name: 'dggL',
-    body: [],
+    body: [
+      '..............ABBBCBBA...........',
+      '..........BCDEFGGHHHGFDB.........',
+      '........CEGHHGEDBBBBDFHFC........',
+      '.......EGGECAIJJKKKKJICHHFEDDB...',
+      '......LLMDIKNNKKKKKKKKJAEHHHHGC..',
+      '.....PQQRSLMEAIKKKKKKKKKITAADHF..',
+      '.....PPPPQQUVSLWEAIJKKKKKKNYZHG..',
+      '.....PPPP11431SUVSLWGBIJKKNaaFGD.',
+      '....PPPPPR277422221bVSLWcBTJNEHE.',
+      '....QPPPP1257536666331dSQSLWcMMF.',
+      '.CEcLRVQV1477446674452763bQVVbSL.',
+      '.EHGBFWLb1111366774442663bPPPPeQS',
+      '..GHFATBEcWfSRS1221354563PPPPPPPS',
+      '...GHFTZaagahiWL111112231VPPPPPPS',
+      '...EHEagYgggYYgZCGWfSj111PPPPPPPS',
+      '...EHDggghfkYggggggghiWfdRVVQPPPS',
+      '...FHilmnoRkYYgggYYYpWWahqWLSbQP.',
+      '...FHinnnnkghipYYphghVdppgghDMLL.',
+      '...EHHmnnnpYiViahrdhpikmnmmnkGG..',
+      '....GHonnnpYqSbddVfaYYsnnnnniHF..',
+      '....FHGmnmgYgifSbfiqqgmnnnmiHHM..',
+      '.....GHimkkiiWfdSffrdWmnnmiHHMS..',
+      '.....FHHidrrokllstturvrmoHHHGLQP.',
+      '......FHMftwwwwwwwwwoVbLcHHG..PP.',
+      '.......FMfttutttssswkVSSMGHF.QPP.',
+      '.......DMdsliouuortwlLLSFBHG.RPP.',
+      '.......FGDoqiotukllgZqBiAIEHFLePP',
+      '......DHCIoZoxputwthooZxqKBHG..PP',
+      '......FHCJqZqqgwwwuhqZZoZKIGHE...',
+      '......GHTKZZqTtwwwwgToZJKKJEHF...',
+      '......GFIJITqgwwwwwwtoqIJKKCHF...',
+      '.....DHEZqIEiuuuwwtlkrETIKKAHG...',
+      '.....DHEqoZCfrrrkuoVVVSWcIKTHG...',
+      '......FDJhZKofSxvrrQUPVQxk..FE...',
+      '............hxxfffSfSfSxx........',
+    ],
     eyes: [],
     mouth: [0, 0],
-    outline: '#1b2132',
-    sextant: {
-      big: {
-        body: [
-          '...............QQQUUUUUUU...............',
-          '..........QQQQQQQQQQQQUUUUUUUD..........',
-          '........UUUQQQQQQQQQQUUUUUUUUDDD........',
-          '......UUUUUUUUUUUUUUUUUUUUUUUDDDDD......',
-          '.....UUUUUUUUUUUUUUUUUUUUUUUUDDDDDD.....',
-          '.....DKKKKKKKKKKKKKKKKKKKKKKKKKKKKD.....',
-          '.....DKKKKKKXXKKKKKXXKKKKXXKKKKKKKD.....',
-          '.....DKKKKKKXKXKKKXKKKKKXKKKKKKKKKD.....',
-          '.....DKKKKKKXKXKKKXKXKKKXKXKKKKKKKD.....',
-          '.....DKKKKKKXXKKKKKXXKKKKXXKKKKKKKD.....',
-          '.....DKKKKKKKKKKKKKKKKKKKKKKKKKKKKD.....',
-          '.......YYYYYYYYYYYYYYYYYYYYYYYYYY.......',
-          '......ZYYYYGGGGYYYGGGGYYYYGGGGYYYZ......',
-          '......ZYGYGGGGGGYGGGGGGYYGGGGGGYYZ......',
-          '.....ZZYGGGGGGGGGGGGGGGGGGGGGGGGYZZ.....',
-          '......ZYGGGGGGGGGGGGGGGGGGGGGGGGYZ......',
-          '......ZYBBBBGGGGGGGGGGGGGGGGBBBBYZ......',
-          '.......GBBBBGGGGGGGGGGGGGGGGBBBBG.......',
-          '.........GGGGGGGGGGGGGGGGGGGGGG.........',
-          '...........GGGGGGGGGGGGGGGGGG...........',
-          '...........JJJJJJHHJJHHJJJJJJ...........',
-          '...........JJJJJHHHHHHHHJJJJJ...........',
-          '..........JJJJJJJHHHHHHJJJJJJJ..........',
-          '..........JJJJJJJJJHHJJJJJJJJJ..........',
-        ],
-        // each eye is exactly one cell: a dark oval with a glint, like the mascot's
-        eyes: [[13, 14], [25, 14]],
-        mouth: [18, 17],
-        eyeSet: {
-          idle: ['WE', 'EE', 'EE'],
-          right: ['EW', 'EE', 'EE'],
-          down: ['GG', 'EE', 'EE'],
-          shut: ['GG', 'GG', 'EE'],
-          happy: ['GG', 'EE', 'GG'],
-          sad: ['GG', 'EE', 'EE'],
-          wide: ['EE', 'EW', 'EE'],
-          heart: ['RR', 'RR', 'RR'],
-        },
-        mouthSet: {},
-      },
-      mini: {
-        body: [
-          '.....UUUUUUUUUU.....',
-          '...UUQQQQUUUUUUDD...',
-          '..DKKKKKKKKKKKKKKD..',
-          '..DKKXXKKXXKKXXKKD..',
-          '..DKKKKKKKKKKKKKKD..',
-          '..YYYYYYYYYYYYYYYY..',
-          '..YYGYYGGYYGGYYGYY..',
-          '..YGGGGGGGGGGGGGGY..',
-          '..YGGGGGGGGGGGGGGY..',
-          '..ZBBGGGGGGGGGGBBZ..',
-          '...GGGGGGGGGGGGGG...',
-          '....JJJHHJHHJJJJ....',
-          '...JJJJJHHHHJJJJJ...',
-        ],
-        eyes: [[6, 8], [12, 8]],
-        mouth: [9, 9],
-        eyeSet: { idle: ['EE'], shut: ['GG'], heart: ['RR'] },
-        mouthSet: { cat: ['MM'] },
-      },
-    },
-    // colours sampled from the emotes themselves
+    face: false,
+    sway: false,
     paint: {
-      U: '#3092f8', Q: '#6fb4ff', D: '#0e458f', K: '#0a0a0c', Y: '#357af6', Z: '#2d57b3', B: '#d9707f',
-      J: '#2f6fd8', E: '#1b2132', M: '#1b2132',
+      A: '#206ecd', B: '#1d66c0', C: '#1a5fb8', D: '#185aac', E: '#1654a2', F: '#114c9a', G: '#0f4793',
+      H: '#0e458f', I: '#2b85ea', J: '#2f91f6', K: '#3093f9', L: '#071424', M: '#0b3873', N: '#3497fb',
+      P: '#010101', Q: '#020000', R: '#010102', S: '#06080a', T: '#2475d6', U: '#020100', V: '#000000',
+      W: '#223755', Y: '#83c2fb', Z: '#3887e6', a: '#65aaed', b: '#030304', c: '#0e4184', d: '#0f151c',
+      e: '#010100', f: '#1e1d21', g: '#87b9f4', h: '#5b8dc8', i: '#405782', j: '#000001', k: '#6b7081',
+      l: '#908f9e', m: '#c5657f', n: '#f05e70', o: '#655b79', p: '#8fadd5', q: '#4072ba', r: '#383136',
+      s: '#b7b5b9', t: '#ccd1d8', u: '#edeeee', v: '#000101', w: '#fffffe', x: '#75263a',
     },
-    skin: { idle: '#91b8e9' },
+    mini: {
+      // dggL, the destiny.gg heart emote, drawn as DGG's blue mascot (as in CHEERSTINY, PEEKSTINY, POPPERS, ComfyBuddy):
+      // pale periwinkle skin, royal-blue hair falling in pointed strands over the forehead and down the sides, big dark
+      // eyes with a glint, rose blush, a navy outline round everything. In dggL it wears a beanie whose black LED band
+      // reads DGG in cycling colours and holds a card with a heart. U beanie, D its shade, K band, X LED, Y hair,
+      // Z hair shade, B blush, N card, H heart.
+      name: 'dggL-mini',
+      body: [
+        '....UUUUUUUUUUUU....',
+        '..DUUUUUUUUUUUUUUD..',
+        '.DKKXXKKKXXKKXXKKKD.',
+        '.DKKXKXKXKKKXKKKKKD.',
+        '.DKKXKXKXKXKXKXKKKD.',
+        '.DKKXXKKKXXKKXXKKKD.',
+        'DYYYZYYYYYYYYZYYYYYD',
+        'YYGYGGGGYYYGGGGGYGYY',
+        'YGGGGGGGGYGGGGGGGGGY',
+        'YBBGGGGGGGGGGGGGGBBY',
+        'GBBGGGGGGGGGGGGGGBBG',
+        'GGGGGGGGGGGGGGGGGGGG',
+        '.GGGGNNNNNNNNNNGGGG.',
+        '.GGGGNNHHNHHNNNGGGG.',
+        '..GGGNNHHHHHNNNGGG..',
+        '...GGNNNHHHNNNNGG...',
+      ],
+      eyes: [[4, 7], [13, 7]],
+      mouth: [8, 10],
+      sway: false,
+      outline: '#1b2132',
+      // colours sampled from the emotes themselves
+      paint: {
+        U: '#3092f8', D: '#0e458f', K: '#0a0a0c', Y: '#357af6', Z: '#2d57b3', B: '#d9707f', N: '#f6f6f2',
+        E: '#1b2132', M: '#1b2132',
+      },
+      skin: { idle: '#91b8e9', sleep: '#6f8fbd', sad: '#9aaecb' },
+    },
   },
 ]
 const PAD = 0 // no spare rows: he breathes in place instead of bobbing
@@ -303,60 +304,7 @@ const SKIN: Partial<Record<Mood, string>> = { sleep: '#6f9a45', sad: '#7fb07a' }
 
 type Cell = { ch: string; color?: string; bg?: string }
 
-// ------------------------------------------------------------------ sextants
-// A sextant character (U+1FB00-1FB3B) splits a cell into 2x3 near-square pixels: three times the half-blocks' detail
-// in the same space. A cell still shows only two colours (foreground and background), so each 2x3 block keeps the two
-// colours that lose the least, and every pixel takes the nearer of them. Sprites drawn for sextants line their
-// features up with the 2x3 blocks so nothing is lost.
-const rgbOf = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
-const dist2 = (a: string | undefined, b: string | undefined) => {
-  if (a === b) return 0
-  if (a === undefined || b === undefined) return 3 * 160 * 160 // keep the transparent edge unless colour clearly wins
-  const [p, q] = [rgbOf(a), rgbOf(b)]
-  return (p[0]! - q[0]!) ** 2 + (p[1]! - q[1]!) ** 2 + (p[2]! - q[2]!) ** 2
-}
-const sextantChar = (bits: number) =>
-  bits === 0 ? ' '
-  : bits === 63 ? '█'
-  : bits === 21 ? '▌'
-  : bits === 42 ? '▐'
-  : String.fromCodePoint(0x1fb00 + bits - 1 - (bits > 21 ? 1 : 0) - (bits > 42 ? 1 : 0))
-
-const toSextants = (W: number, H: number, at: (x: number, y: number) => string | undefined): Cell[][] => {
-  const rows: Cell[][] = []
-  for (let y = 0; y < H; y += 3) {
-    const cells: Cell[] = []
-    for (let x = 0; x < W; x += 2) {
-      // pixel k of the block is column k % 2, row k / 2; bit k marks the sextant
-      const px = [0, 1, 2, 3, 4, 5].map(k => at(x + (k % 2), y + (k >> 1)))
-      const kinds = [...new Set(px)]
-      let pair: (string | undefined)[] = kinds
-      if (kinds.length > 2) {
-        let best = Infinity
-        for (let i = 0; i < kinds.length; i++)
-          for (let j = i + 1; j < kinds.length; j++) {
-            const e = px.reduce((s, c) => s + Math.min(dist2(c, kinds[i]), dist2(c, kinds[j])), 0)
-            if (e < best) [best, pair] = [e, [kinds[i], kinds[j]]]
-          }
-      }
-      // the foreground is a real colour; the background is the other colour, or nothing
-      const fg = pair.find(c => c !== undefined)
-      const bg = pair.find(c => c !== fg)
-      let bits = 0
-      px.forEach((c, k) => {
-        if (fg !== undefined && dist2(c, fg) <= dist2(c, bg)) bits |= 1 << k
-      })
-      const cell: Cell = fg === undefined ? { ch: ' ' } : { ch: sextantChar(bits), color: fg, bg }
-      const last = cells[cells.length - 1]
-      if (last && last.color === cell.color && last.bg === cell.bg) last.ch += cell.ch
-      else cells.push(cell)
-    }
-    rows.push(cells)
-  }
-  return rows
-}
-
-// '#rrggbb' for a hue (sextants compare colours, so they must be hex)
+// '#rrggbb' for a hue
 const hslHex = (h: number, s: number, l: number) => {
   const a = s * Math.min(l, 1 - l)
   const f = (n: number) => {
@@ -752,7 +700,7 @@ const drawClaude = (f: Face, small: boolean): Cell[][] => {
 const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
   if (v.name === 'mogo') return drawMogo(f, small)
   if (v.name === 'claude') return drawClaude(f, small)
-  if (v.sextant) return drawSextant(f, v, small)
+  if (small && v.mini) return drawCat(f, v.mini, false)
   const look = LOOKS[f.mood]
   const isBlink = f.blink && f.mood !== 'sleep' && f.mood !== 'happy' && f.mood !== 'love'
   const eyeName = isBlink ? 'shut' : (look.eyes[f.frame % look.eyes.length] ?? 'idle')
@@ -770,21 +718,23 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
   })
   if (v.sway !== false) sprite[0] = tips
 
-  v.eyes.forEach(([x0, y0]) => {
-    ;(EYES[eyeName] ?? EYES.idle!).forEach((row, dy) => {
-      row.split('').forEach((p, dx) => {
-        const line = sprite[y0 + dy]
-        if (line) line[x0 + dx] = p
+  if (v.face !== false) {
+    v.eyes.forEach(([x0, y0]) => {
+      ;(EYES[eyeName] ?? EYES.idle!).forEach((row, dy) => {
+        row.split('').forEach((p, dx) => {
+          const line = sprite[y0 + dy]
+          if (line) line[x0 + dx] = p
+        })
       })
     })
-  })
-  const [mx, my] = v.mouth
-  ;(MOUTHS[look.mouth] ?? MOUTHS.cat!).forEach((row, dy) => {
-    row.split('').forEach((p, dx) => {
-      const line = sprite[my + dy]
-      if (line && p === 'M') line[mx + dx] = 'M'
+    const [mx, my] = v.mouth
+    ;(MOUTHS[look.mouth] ?? MOUTHS.cat!).forEach((row, dy) => {
+      row.split('').forEach((p, dx) => {
+        const line = sprite[my + dy]
+        if (line && p === 'M') line[mx + dx] = 'M'
+      })
     })
-  })
+  }
 
   // mini: halve the sprite, each 2x2 block becoming one pixel. Face features win
   // over fur so the face survives; a block stays empty only when 3 of 4 pixels are.
@@ -858,36 +808,14 @@ const spritePaint = (f: Face, v: Variant, look: Look): Record<string, string | u
   R: '#ff4d6d',
   // dggL's LED band: one colour at a time, cycling round the wheel like the emote; asleep it glows dim
   X: hslHex((f.frame * 40) % 360, 1, f.mood === 'sleep' ? 0.3 : 0.6),
+  // the native dggL's LED pixels: 1-9 by the original's brightness, all in the cycling colour
+  ...Object.fromEntries(
+    [1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => [String(k), hslHex((f.frame * 40) % 360, 1, (k / 9) * (f.mood === 'sleep' ? 0.35 : 0.75))]),
+  ),
   H: f.mood === 'love' && f.frame % 2 ? '#ff7aa8' : '#e8193c',
   O: v.outline,
   ...v.paint,
 })
-
-// a look drawn for sextants (see toSextants): its own eyes and mouth, a hand-drawn mini, no breathing (a one-pixel
-// shift would knock the features off the 2x3 grid); it still blinks, glances, and shuffles a whole cell at a time
-const drawSextant = (f: Face, v: Variant, small: boolean): Cell[][] => {
-  const s = small ? v.sextant!.mini : v.sextant!.big
-  const look = LOOKS[f.mood]
-  const isBlink = f.blink && f.mood !== 'sleep' && f.mood !== 'happy' && f.mood !== 'love'
-  const eyeName = isBlink ? 'shut' : (look.eyes[f.frame % look.eyes.length] ?? 'idle')
-  let grid = s.body.map(row => row.split(''))
-  const stamp = (art: string[], x0: number, y0: number) =>
-    art.forEach((row, dy) =>
-      row.split('').forEach((p, dx) => {
-        const line = grid[y0 + dy]
-        if (line && p !== '.') line[x0 + dx] = p
-      }),
-    )
-  const eye = s.eyeSet[eyeName] ?? s.eyeSet.idle!
-  s.eyes.forEach(([x, y]) => stamp(eye, x, y))
-  stamp(s.mouthSet[look.mouth] ?? s.mouthSet.cat ?? MOUTHS[look.mouth] ?? MOUTHS.cat!, s.mouth[0], s.mouth[1])
-  if (v.outline) grid = outlined(grid)
-  const W = grid[0]?.length ?? 0
-  const H = grid.length
-  const sx = small ? 0 : 2 * (look.motion[f.frame % look.motion.length]?.[0] ?? 0)
-  const paint = spritePaint(f, v, look)
-  return toSextants(W, H, (x, y) => paint[grid[y]?.[x - sx] ?? '.'])
-}
 
 // ---------------------------------------------------------------- his lines
 const pick = (xs: string[]) => xs[Math.floor(Math.random() * xs.length)] ?? ''
