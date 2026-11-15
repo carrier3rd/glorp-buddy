@@ -56,11 +56,12 @@ const dgglPose = (s: string[][], f: Face) => {
         else if (y > 21 && (c === 'H' || c === 'W' || c === 'G')) put(x, y, 'E')
       }),
     )
-    // the keyboard fills one character row: dark on 27 and 29, a key in every other column of 28, one key lit
-    row(27, 4, 25, 'K'), row(29, 4, 25, 'K')
-    for (let x = 4; x <= 25; x++) put(x, 28, x % 2 ? 'K' : 'Q')
-    put(6 + 2 * ((f.frame * 3) % 10), 28, 'A')
-    // hands: a block of face colour on the jacket just above, one down on the keys, one lifted, swapping each beat
+    // the keyboard fills the two character rows below the chin (rows 23-25 and 27-29) and the bottom row (31), three
+    // rows of keys: keys on even columns of rows 24, 27 and 29, dark between; rows 22, 26 and 30 are squeezed out
+    for (let y = 22; y <= 31; y++) row(y, 4, 25, 'K')
+    for (const y of [24, 27, 29]) for (let x = 4; x <= 24; x += 2) put(x, y, 'Q')
+    put(6 + 2 * ((f.frame * 3) % 10), 24, 'A')
+    // hands rest on the top row of keys, two columns wide; one presses down a pixel each beat, the other lifts
     const left = f.frame % 2 === 0
     for (const [x0, down] of [[8, left], [18, !left]] as const) {
       const y = down ? 24 : 23
@@ -229,29 +230,29 @@ const VARIANTS: Variant[] = [
       '...DDFFFFFFFFFFFFFFFFFFFFDDDD.',
       '...DDBFFGGFFFFFFFFFFFFFFFFDD..',
       '...DDBFBGGFFFFFFFFFGGFFFFFDD..',
-      '...DDBBBBBFGGFFFGGFGGFBBFBDD..',
+      '...DDBBBFFFGGFFFGGFGGFBBFBDD..',
       '....DDBBBBFGGGGGGGFFFBBBBBDD..',
       '....DDBBFFFFGGGGGFFFFBBBDDD...',
       '.....DDBFFFFFFFFFGFFFBBBDD....',
       '......DDFGGGFFFFFGGGFFBDD.....',
-      '.......DGGGGGGFGGGGGGDDDD.....',
-      '.......DGGHHGGGGGHHHGGDDD.....',
-      '.......DGGHHHGGGHHHHGGEDDD....',
-      '......DDDDDDHHHHHHDDDDEEDD....',
-      '......DDDEEDDHHHHDDEEDDEDD....',
-      '.....DDEEEEEDHHHHDEEEEDEDD....',
-      '.....DDEEEEDDHHHHDDEEEEEEDD...',
-      '.....DEEEEDDHHHHHDDDEEEEEDD...',
-      '.....DEEEED..HHH...DEEEEEDD...',
-      '....DDEEEEE...H...EEEEEEDDD...',
+      '.......DGGGGGGGGGGGGGGDDD.....',
+      '.......DGGEHHHEEHHHEGGDDD.....',
+      '.......DGGHHHHHHHHHHGGEDDD....',
+      '......DDGGHHHHHHHHHHGGEEDD....',
+      '......DDEEHHHHHHHHHHEEDEDD....',
+      '.....DDEEEEHHHHHHHHEEEDEDD....',
+      '.....DDEEEEEHHHHHHEEEEEEEDD...',
+      '.....DEEEEEEEHHHHEEEEEEEEDD...',
+      '.....DEEEEEEEEHHEEEEEEEEEDD...',
+      '....DDEEEEE...HH..EEEEEEDDD...',
     ],
     eyes: [],
     mouth: [0, 0],
     face: false,
     sway: false,
-    // shut eyes: the left one's lower row turns blush, the right one's upper row face, leaving a line each
-    // (chosen so neither character needs a third colour)
-    blink: [[8, 16, 'B'], [9, 16, 'B'], [19, 16, 'F'], [20, 16, 'F']],
+    // shut eyes: the top row of each eye turns to face, leaving a line (the blush stops short of the left eye so
+    // that character stays two colours)
+    blink: [[8, 15, 'F'], [9, 15, 'F'], [19, 16, 'F'], [20, 16, 'F']],
     pose: dgglPose,
     aligned: true,
     miniEyes: { at: [[4, 7], [10, 7]], ch: 'G' },
@@ -878,6 +879,14 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
     grid = outlined(grid)
     W2 += 2
     H2 += 2
+  }
+
+  // aligned art can't breathe a pixel, so it bops: four spare source rows (one character row after the 3-in-4
+  // squeeze), above it at rest and below it on a breath beat, so it hops up a character and settles back
+  if (v.aligned) {
+    const spare = Array.from({ length: 4 }, () => Array<string>(W2).fill('.'))
+    grid = look.breath[f.frame % look.breath.length] ? [...grid, ...spare] : [...spare, ...grid]
+    H2 += 4
   }
 
   const [mx0, my0] = look.motion[f.frame % look.motion.length] ?? [0, 0]
