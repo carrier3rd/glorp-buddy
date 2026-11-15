@@ -12,29 +12,24 @@ const face = atom({ plugin: 'glorp', key: 'face' } as const, {
   frame: 0,
 } as Face)
 const variant = atom({ plugin: 'glorp', key: 'variant' } as const, 0)
-const mini = atom({ plugin: 'glorp', key: 'mini' } as const, true)
 const pet = atom({ plugin: 'glorp', key: 'pet' } as const, { xp: 0, fedAt: 0, pets: 0 } as Pet)
 
 // ------------------------------------------------------------------ the cat
-// Four looks, each 16 pixels tall; each character is two pixels stacked (▀ top
-// over bottom). G fur, D ear shade, A antenna, T antenna tip, L paw, P nose.
-// eyes: the top-left pixel of each 3x3 eye; mouth: the top-left of the 4x2 mouth.
-// sway: whether the top row sways like antenna tips; paint/skin: this look's own colours over the cat's
+// The looks. Mogo and Claude are drawn by code (drawMogo, drawClaude); the cats are drawn in sextant pixels (grid);
+// dggL is square-pixel art squeezed onto the sextant grid (body). Letters: G fur, D ear shade, A antenna, T antenna
+// tip, L paw, P nose, E eye, W glint, M mouth; paint/skin: a look's own colours over the cat's.
 type Variant = {
   name: string
   body: string[]
   eyes: [number, number][]
   mouth: [number, number]
-  sway?: boolean
   paint?: Record<string, string>
   skin?: Partial<Record<Mood, string>>
-  outline?: string // a one-pixel outline round the whole sprite in this colour, like an emote's
-  face?: boolean // false: no eyes or mouth drawn over the body (the art already has its face)
   blink?: [number, number, string][] // art with its own face: these pixels change colour to shut the eyes
   pose?: (sprite: string[][], f: Face) => void // draws extras for a mood (keyboard, glasses, nightcap) onto the art
-  aligned?: boolean // art lined up with the sextant grid: no one-pixel breathing, and it shuffles a whole character
-  miniEyes?: { at: [number, number][]; ch: string } // mini mode: eye pixels put back after halving (blush can swallow them)
-  mini?: Variant // drawn instead, at full size, in mini mode
+  // drawn straight in sextant pixels (2x3 a character): body rows, and where its eyes (two characters each), nose
+  // (two pixels) and mouth (two characters) go; GRID_EYES and GRID_MOUTHS give their shapes
+  grid?: { body: string[]; eyes: [number, number][]; nose: [number, number][]; mouth: [number, number] }
 }
 // dggL's poses, drawn over the r/place art (30x32; eyes at 8-9,15-16 and 19-20,16-17, smile rows 17-19,
 // hands and heart rows 21-31): typing while coding, glasses while reading, a nightcap while asleep
@@ -89,120 +84,167 @@ const VARIANTS: Variant[] = [
   // Mogo, the living planet, is not a sprite: drawMogo paints him turning on his axis
   { name: 'mogo', body: [], eyes: [], mouth: [0, 0] },
   {
+    // two antennae, pointed ears
     name: 'classic',
-    body: [
-      '.....T........T.....',
-      '.....A........A.....',
-      '..D...A......A...D..',
-      '..GD..A......A..DG..',
-      '..GGDDGGGGGGGGDDGG..',
-      '.GGGGGGGGGGGGGGGGGG.',
-      '.GGGGGGGGGGGGGGGGGG.',
-      'GGGGGGGGGGGGGGGGGGGG',
-      'GGGGGGGGGGGGGGGGGGGG',
-      'GGGGGGGGGGGGGGGGGGGG',
-      'GGGGGGGGGPPGGGGGGGGG',
-      'GGGGGGGGGGGGGGGGGGGG',
-      '.GGGGGGGGGGGGGGGGGG.',
-      '.GGGGGGGGGGGGGGGGGG.',
-      '..GGGGGGGGGGGGGGGG..',
-      '...GGGGGGGGGGGGGG...',
-    ],
-    eyes: [[3,  7],  [14,  7]],
-    mouth: [8,  11],
+    body: [],
+    eyes: [],
+    mouth: [0, 0],
+    grid: {
+      body: [
+        '............................',
+        '......TT............TT......',
+        '......TT............TT......',
+        '..GG....A..........A....GG..',
+        '..GDG...A..........A...GDG..',
+        '..GDGG...A........A...GGDG..',
+        '...GGGGGGGGGGGGGGGGGGGGGG...',
+        '..GGGGGGGGGGGGGGGGGGGGGGGG..',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '..GGGGGGGGGGGGGGGGGGGGGGGG..',
+        '...GGGGGGGGGGGGGGGGGGGGGG...',
+      ],
+      eyes: [[6, 9], [18, 9]],
+      nose: [[13, 11], [14, 11]],
+      mouth: [12, 12],
+    },
   },
   {
+    // wide, one stubby antenna, paws
     name: 'chonk',
-    body: [
-      '..........TT..........',
-      '..........AA..........',
-      '..........AA..........',
-      '...DD.....AA.....DD...',
-      '..DGGD..........DGGD..',
-      '..DGGGGGGGGGGGGGGGGD..',
-      '.GGGGGGGGGGGGGGGGGGGG.',
-      'GGGGGGGGGGGGGGGGGGGGGG',
-      'GGGGGGGGGGGGGGGGGGGGGG',
-      'GGGGGGGGGGGGGGGGGGGGGG',
-      'GGGGGGGGGGGGGGGGGGGGGG',
-      'GGGGGGGGGGPPGGGGGGGGGG',
-      'GGGGGGGGGGGGGGGGGGGGGG',
-      'GGGGGGGGGGGGGGGGGGGGGG',
-      '.GGLLGGGGGGGGGGGGLLGG.',
-      '..GGGGGGGGGGGGGGGGGG..',
-    ],
-    eyes: [[4,  8],  [15,  8]],
-    mouth: [9,  12],
+    body: [],
+    eyes: [],
+    mouth: [0, 0],
+    grid: {
+      body: [
+        '................................',
+        '...............TT...............',
+        '...............TT...............',
+        '....GG.........A..........GG....',
+        '....GDG.........A........GDG....',
+        '....GDGG.......A........GGDG....',
+        '..GGGGGGGGGGGGGGGGGGGGGGGGGGGG..',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        'GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG',
+        'GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG',
+        'GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG',
+        'GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG',
+        'GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG',
+        'GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG',
+        'GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG',
+        'GGGGLLLLGGGGGGGGGGGGGGGGLLLLGGGG',
+        '.GGGLLLLGGGGGGGGGGGGGGGGLLLLGGG.',
+        '..GGGGGGGGGGGGGGGGGGGGGGGGGGGG..',
+      ],
+      eyes: [[6, 9], [22, 9]],
+      nose: [[15, 11], [16, 11]],
+      mouth: [14, 12],
+    },
   },
   {
+    // long antennae curving in beside its ears
     name: 'antenna',
-    body: [
-      '.TT............TT.',
-      '...A..........A...',
-      '...A..........A...',
-      '....A........A....',
-      '....A........A....',
-      '..D..A......A..D..',
-      '..GD.A......A.DG..',
-      '..GGDGGGGGGGGDGG..',
-      '.GGGGGGGGGGGGGGGG.',
-      'GGGGGGGGGGGGGGGGGG',
-      'GGGGGGGGGGGGGGGGGG',
-      'GGGGGGGGGGGGGGGGGG',
-      'GGGGGGGGPPGGGGGGGG',
-      'GGGGGGGGGGGGGGGGGG',
-      '.GGGGGGGGGGGGGGGG.',
-      '..GGGGGGGGGGGGGG..',
-    ],
-    eyes: [[2,  9],  [13,  9]],
-    mouth: [7,  13],
+    body: [],
+    eyes: [],
+    mouth: [0, 0],
+    grid: {
+      body: [
+        '............................',
+        '..TT....................TT..',
+        '..TT....................TT..',
+        '....A..................A....',
+        '.....A................A.....',
+        '.....A................A.....',
+        '..GG..A..............A..GG..',
+        '..GDG.A..............A.GDG..',
+        '..GDGG.A............A.GGDG..',
+        '...GGGGGGGGGGGGGGGGGGGGGG...',
+        '..GGGGGGGGGGGGGGGGGGGGGGGG..',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '..GGGGGGGGGGGGGGGGGGGGGGGG..',
+        '...GGGGGGGGGGGGGGGGGGGGGG...',
+      ],
+      eyes: [[6, 12], [18, 12]],
+      nose: [[13, 14], [14, 14]],
+      mouth: [12, 15],
+    },
   },
   {
+    // one eye a row lower, a bent antenna, tongue out
     name: 'derp',
-    body: [
-      '.....T.........TT...',
-      '.....A........A.....',
-      '..D...A......A...D..',
-      '..GD..A......A..DG..',
-      '..GGDDGGGGGGGGDDGG..',
-      '.GGGGGGGGGGGGGGGGGG.',
-      '.GGGGGGGGGGGGGGGGGG.',
-      'GGGGGGGGGGGGGGGGGGGG',
-      'GGGGGGGGGGGGGGGGGGGG',
-      'GGGGGGGGGGGGGGGGGGGG',
-      'GGGGGGGGGGGGGGGGGGGG',
-      'GGGGGGGGGPPGGGGGGGGG',
-      '.GGGGGGGGGGGGGGGGGG.',
-      '.GGGGGGGGGGPGGGGGGG.',
-      '..GGGGGGGGGGGGGGGG..',
-      '...GGGGGGGGGGGGGG...',
-    ],
-    eyes: [[3,  6],  [14,  8]],
-    mouth: [8,  12],
+    body: [],
+    eyes: [],
+    mouth: [0, 0],
+    grid: {
+      body: [
+        '............................',
+        '......TT..............TT....',
+        '......TT..............TT....',
+        '..GG....A.........A.....GG..',
+        '..GDG...A..........A...GDG..',
+        '..GDGG...A.........A..GGDG..',
+        '...GGGGGGGGGGGGGGGGGGGGGG...',
+        '..GGGGGGGGGGGGGGGGGGGGGGGG..',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGGGGGGGGGGGGGGG.',
+        '.GGGGGGGGGGGGPPGGGGGGGGGGGG.',
+        '..GGGGGGGGGGGGPGGGGGGGGGGG..',
+        '...GGGGGGGGGGGGGGGGGGGGGG...',
+      ],
+      eyes: [[6, 9], [18, 12]],
+      nose: [[13, 11], [14, 11]],
+      mouth: [12, 12],
+    },
   },
   {
-    // a short squat glorp with droopy ears and one tired antenna
+    // one tired antenna flopped over, ears drooping down its sides
     name: 'smol',
-    body: [
-      '.......T........',
-      '.......A........',
-      '.......A........',
-      '.......A........',
-      '.......A........',
-      '....GGGGGGGG....',
-      '..GGGGGGGGGGGG..',
-      '.GGGGGGGGGGGGGG.',
-      'DGGGGGGGGGGGGGGD',
-      'DGGGGGGGGGGGGGGD',
-      'GGGGGGGGGGGGGGGG',
-      'GGGGGGGGGGGGGGGG',
-      'GGGGGGGPPGGGGGGG',
-      'GGGGGGGGGGGGGGGG',
-      '.GGGGGGGGGGGGGG.',
-      '..GGGGGGGGGGGG..',
-    ],
-    eyes: [[3,  9],  [10,  9]],
-    mouth: [6,  13],
+    body: [],
+    eyes: [],
+    mouth: [0, 0],
+    grid: {
+      body: [
+        '........................',
+        '................TT......',
+        '................TT......',
+        '............A...........',
+        '............A...........',
+        '.............A..........',
+        '....GGGGGGGGGGGGGGGG....',
+        '...GGGGGGGGGGGGGGGGGG...',
+        '..GGGGGGGGGGGGGGGGGGGG..',
+        'DDGGGGGGGGGGGGGGGGGGGGDD',
+        'DDGGGGGGGGGGGGGGGGGGGGDD',
+        'DDGGGGGGGGGGGGGGGGGGGGDD',
+        'DDGGGGGGGGGGGGGGGGGGGGDD',
+        'DDGGGGGGGGGGGGGGGGGGGGDD',
+        'DDGGGGGGGGGGGGGGGGGGGGDD',
+        '..GGGGGGGGGGGGGGGGGGGG..',
+        '...GGGGGGGGGGGGGGGGGG...',
+        '....GGGGGGGGGGGGGGGG....',
+      ],
+      eyes: [[4, 9], [16, 9]],
+      nose: [[11, 11], [12, 11]],
+      mouth: [10, 12],
+    },
   },
   // the Claude spark, also not a sprite: drawClaude paints its rays as they turn and pulse
   { name: 'claude', body: [], eyes: [], mouth: [0, 0] },
@@ -248,14 +290,10 @@ const VARIANTS: Variant[] = [
     ],
     eyes: [],
     mouth: [0, 0],
-    face: false,
-    sway: false,
     // shut eyes: the top row of each eye turns to face, leaving a line (the blush stops short of the left eye so
     // that character stays two colours)
     blink: [[8, 15, 'F'], [9, 15, 'F'], [19, 16, 'F'], [20, 16, 'F']],
     pose: dgglPose,
-    aligned: true,
-    miniEyes: { at: [[4, 7], [10, 7]], ch: 'G' },
     // K keyboard, Q keys, A the key being pressed, N nightcap
     paint: {
       D: '#2450a4', E: '#3690ea', F: '#51e9f4', G: '#000000', B: '#ff99aa', W: '#ffffff', H: '#ff4500',
@@ -263,29 +301,30 @@ const VARIANTS: Variant[] = [
     },
   },
 ]
-const PAD = 0 // no spare rows: he breathes in place instead of bobbing
 
-// 3x3 eyes: G lid, E eye, W glint, C glow, R heart
-const EYES: Record<string, string[]> = {
-  idle: ['GGG', 'EWE', 'EEE'],
-  left: ['GGG', 'WEE', 'EEE'],
-  right: ['GGG', 'EEW', 'EEE'],
-  up: ['EWE', 'EEE', 'EEE'],
-  down: ['GGG', 'GGG', 'EWE'],
-  shut: ['GGG', 'GGG', 'EEE'],
-  happy: ['GEG', 'EGE', 'GGG'],
-  sad: ['GGE', 'EEE', 'EEE'],
-  wide: ['EEE', 'ECE', 'EEE'],
-  heart: ['RGR', 'RRR', 'GRG'],
+
+// the grid cats' eyes and mouths: two characters each (4x3 sextant pixels), each character holding at most two
+// colours whatever the fur (G lid, E eye, W glint, C glow, R heart; M mouth, '.' keeps the fur)
+const GRID_EYES: Record<string, string[]> = {
+  idle: ['EEEE', 'EEWE', 'EEEE'],
+  left: ['EEEE', 'EWEE', 'EEEE'],
+  right: ['EEEE', 'EEEW', 'EEEE'],
+  up: ['EEWE', 'EEEE', 'EEEE'],
+  down: ['GGGG', 'EEEE', 'EEEE'],
+  shut: ['GGGG', 'GGGG', 'EEEE'],
+  happy: ['GEEG', 'EGGE', 'GGGG'],
+  sad: ['GGGG', 'GGEE', 'EEEE'],
+  wide: ['CCCC', 'CEEC', 'CCCC'],
+  heart: ['RGGR', 'RRRR', 'GRRG'],
+}
+const GRID_MOUTHS: Record<string, string[]> = {
+  cat: ['M..M', '.MM.', '....'],
+  grin: ['MMMM', 'MMMM', '.MM.'],
+  frown: ['.MM.', 'M..M', '....'],
+  o: ['.MM.', 'M..M', '.MM.'],
+  flat: ['....', 'MMMM', '....'],
 }
 
-const MOUTHS: Record<string, string[]> = {
-  cat: ['M..M', '.MM.'],
-  grin: ['MMMM', '.MM.'],
-  frown: ['.MM.', 'M..M'],
-  o: ['.MM.', '.MM.'],
-  flat: ['....', '.MM.'],
-}
 
 // motion is a sideways shuffle, [dx, dy] in pixels. breath is how he moves up and down: on a 1 the
 // head and upper body settle one pixel while the feet stay put, so he breathes instead of hopping.
@@ -438,60 +477,59 @@ const toCells = (W: number, H: number, at: (x: number, y: number) => string | un
 // Planet: S pole, B band, X disc, Y emblem, K cloud (lowercase: the same in shadow).
 // Around and over him: Q halo / scan light, Z sparkle, F star, P heart, R rain, C storm cloud,
 // A aurora (a, its other shade), U ship, V ship's trail.
+// Drawing straight onto the sextant grid: a look made by code (Mogo, Claude) samples its shapes once per sextant pixel
+// (columns 0.5 wide, rows 0.667 tall, so a square-pixel design's y is scaled by 4/3) and goes to toSextants with no
+// squeeze or alignment, so it knows exactly where each character's 2x3 block is. Its extras then go through cleanPut,
+// which only places a pixel if its character still has at most two colours.
+const cellKinds = (grid: string[][], x: number, y: number) => {
+  const x0 = x - (x % 2)
+  const y0 = y - (y % 3)
+  const kinds = new Set<string>()
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 2; i++) kinds.add(grid[y0 + j]?.[x0 + i] ?? '.')
+  return kinds
+}
+const cleanPut = (grid: string[][], x: number, y: number, ch: string) => {
+  const xi = Math.round(x)
+  const yi = Math.round(y)
+  if (grid[yi]?.[xi] === undefined) return
+  const was = grid[yi]![xi]!
+  grid[yi]![xi] = ch
+  if (cellKinds(grid, xi, yi).size > 2) grid[yi]![xi] = was
+}
+const gridCells = (W: number, H: number, paint: Record<string, string | undefined>, grid: string[][]) =>
+  toSextants(W, H, (x, y) => paint[grid[y]?.[x] ?? '.'])
+
 const PLANET = {
   big: {
     n: 22,
     band: 5.4, // half the band's height, in pixels
     tilt: 1, // the band rises and falls this much round the planet
     margin: [3, 2] as [number, number], // room around him for weather, sparkles, hearts and the ship: [x, y] pixels
+    // drawn in sextant pixels to sit exactly in the band's three character rows, four characters wide: the white
+    // disc's corners are band (.), and no character mixes band, disc and emblem
     heart: [
-      '..XXXXXX..',
-      '.XXXXXXXX.',
-      'XYYYXXYYYX',
-      'XYYYYYYYYX',
-      'XYYYYYYYYX',
-      'XXYYYYYYXX',
-      'XXXYYYYXXX',
-      'XXXXYYXXXX',
-      '.XXXXXXXX.',
-      '..XXXXXX..',
+      '.XXXXXX.',
+      'XXXXXXXX',
+      'XXYXXYXX',
+      'XYYYYYYX',
+      'XYYYYYYX',
+      'XXYYYYXX',
+      'XXXYYXXX',
+      'XXXXXXXX',
+      '.XXXXXX.',
     ],
     emblem: [
-      '..XXXXXX..',
-      '.XXXXXXXX.',
-      'XYYYYYYYYX',
-      'XXYYYYYYXX',
-      'XXYYXXYYXX',
-      'XXYYXXYYXX',
-      'XXYYYYYYXX',
-      'XYYYYYYYYX',
-      '.XXXXXXXX.',
-      '..XXXXXX..',
+      '.XXXXXX.',
+      'XXYYYYXX',
+      'XXYYYYXX',
+      'XXYXXYXX',
+      'XXYXXYXX',
+      'XXYXXYXX',
+      'XXYYYYXX',
+      'XXYYYYXX',
+      '.XXXXXX.',
     ],
     clouds: [[5, 1], [6, 1], [30, 2], [31, 2], [50, 19], [51, 19], [12, 18], [40, 20]] as [number, number][],
-  },
-  mini: {
-    n: 12,
-    band: 2.9,
-    tilt: 0.6,
-    margin: [2, 1] as [number, number],
-    heart: [
-      '.XXXX.',
-      'XYXXYX',
-      'XYYYYX',
-      'XYYYYX',
-      'XXYYXX',
-      '.XXXX.',
-    ],
-    emblem: [
-      '.XXXX.',
-      'XYYYYX',
-      'XYXXYX',
-      'XXYYXX',
-      'XYYYYX',
-      '.XXXX.',
-    ],
-    clouds: [[3, 1], [20, 10], [30, 1]] as [number, number][],
   },
 }
 // a fixed pseudo-random number in [0, 1) for (i, j): sparkles and stars land in the same places each time
@@ -499,8 +537,8 @@ const hash01 = (i: number, j: number) => (((Math.imul(i + 1, 73856093) ^ Math.im
 
 const IDLE_HOLD = 8 // idle: after each turn he stops for 4s, emblem toward you, and charges it
 
-const drawMogo = (f: Face, small: boolean): Cell[][] => {
-  const m = small ? PLANET.mini : PLANET.big
+const drawMogo = (f: Face): Cell[][] => {
+  const m = PLANET.big
   const mood = f.mood
   const fr = f.frame
   const N = m.n
@@ -511,8 +549,7 @@ const drawMogo = (f: Face, small: boolean): Cell[][] => {
   const W = N + 2 * mx
   const H = N + 2 * my
   const art = mood === 'love' ? m.heart : m.emblem
-  const ew = art[0]!.length
-  const eh = art.length
+  const TAU = 2 * Math.PI
 
   // how he turns. A new mood can start him from a new angle; moods change on events, so that reads as a reaction.
   const idleTurn = fr % (L + IDLE_HOLD)
@@ -524,99 +561,116 @@ const drawMogo = (f: Face, small: boolean): Cell[][] => {
     : mood === 'sleep' || mood === 'love' ? 0 // still, facing you
     : fr % L
   const charging = mood === 'idle' && idleTurn >= L
-  const shake = mood === 'shock' ? (fr % 2 ? 1 : -1) : 0
-  const pc = c + mx + shake // his centre on the canvas
-  const pr = c + my
 
-  const grid: string[][] = Array.from({ length: H }, () => Array<string>(W).fill('.'))
-  const onPlanet = (x: number, y: number) => grid[y]?.[x] !== undefined && grid[y]![x] !== '.'
-  const dot = (x: number, y: number, ch: string, over = false) => {
-    const xi = Math.round(x)
-    const yi = Math.round(y)
-    if (grid[yi]?.[xi] !== undefined && (over || grid[yi]![xi] === '.')) grid[yi]![xi] = ch
+  // drawn on the sextant grid (see cleanPut): Hd rows of 0.667-wide pixels; square row Y = (y + 0.5) * sy2 - 0.5
+  const Hd = 3 * Math.round((H * 0.75) / 3)
+  const sy2 = H / Hd
+  const sq = (y: number) => (y + 0.5) * sy2 - 0.5
+  const pc = c + mx // his centre, square pixels
+  const pr = c + my
+  const grid: string[][] = Array.from({ length: Hd }, () => Array<string>(W).fill('.'))
+  const on = (x: number, y: number) => Math.hypot(x - pc, sq(y) - pr) <= R - 0.2
+  const cellOn = (x0: number, y0: number) => {
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 2; i++) if (!on(x0 + i, y0 + j)) return false
+    return true
+  }
+  const each = (fn: (x0: number, y0: number) => void) => {
+    for (let y0 = 0; y0 < Hd; y0 += 3) for (let x0 = 0; x0 < W; x0 += 2) fn(x0, y0)
+  }
+  const recolor = (x0: number, y0: number, map: (ch: string) => string) => {
+    for (let j = 0; j < 3; j++)
+      for (let i = 0; i < 2; i++) {
+        const ch = grid[y0 + j]?.[x0 + i]
+        if (ch !== undefined && ch !== '.') grid[y0 + j]![x0 + i] = map(ch)
+      }
   }
 
-  // the planet
-  const clouds = m.clouds.map(([cx, cy]) => [mood === 'think' ? (cx + fr) % L : cx, cy] as const)
-  for (let y = 0; y < N; y++)
-    for (let x = 0; x < N; x++) {
-      const dx = x - c
-      const dy = y - c
-      if (Math.hypot(dx, dy) > R - 0.2) continue
-      const nx = dx / R
-      const ny = dy / R
-      const across = Math.sqrt(Math.max(1e-6, 1 - ny * ny))
-      const lon = Math.asin(Math.max(-1, Math.min(1, nx / across)))
-      const col = (((Math.round((lon / (2 * Math.PI)) * L) + spin) % L) + L) % L
-      // coding: the band's edges ripple like the land is being reshaped
-      const ripple = mood === 'code' ? 0.9 * Math.sin(col * 0.8 + fr) : 0
-      let ch = 'S'
-      if (Math.abs(y - (c + m.tilt * Math.sin((col / L) * 2 * Math.PI))) <= m.band + ripple) ch = 'B'
-      const ec = col > L / 2 ? col - L : col // the emblem sits at longitude 0
-      const e = art[y - Math.round(c - (eh - 1) / 2)]?.[ec + Math.floor(ew / 2)]
-      if (e && e !== '.') ch = e
-      if (ch === 'S' && clouds.some(([cx, cy]) => cx === col && cy === y)) ch = 'K'
-      // light from the front right leaves a crescent of shadow on his left edge; asleep, he is all night side
-      const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny))
-      if (mood === 'sleep' || 0.45 * nx + 0.89 * nz < 0.05) ch = ch.toLowerCase()
-      const gx = x + mx + shake
-      if (grid[y + my]?.[gx] !== undefined) grid[y + my]![gx] = ch
-    }
+  // the planet: pale poles, the band in whole character rows (rippling a character at a time while coding)
+  each((x0, y0) => {
+    const ripple = mood === 'code' ? Math.round(Math.sin(x0 * 0.8 + fr)) * 1.4 : 0
+    const band = Math.abs(sq(y0 + 1) - pr) <= m.band + ripple
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 2; i++) if (on(x0 + i, y0 + j)) grid[y0 + j]![x0 + i] = band ? 'B' : 'S'
+  })
+  // clouds drift on the poles with his turning: a character-wide puff, only in characters wholly on the planet
+  const lonX = (col: number) => pc + R * Math.sin(((col - spin) / L) * TAU) // where longitude col shows on screen
+  const facing = (col: number) => Math.cos(((col - spin) / L) * TAU) > 0.2
+  for (const [col0, row] of m.clouds) {
+    const col = mood === 'think' ? (col0 + fr) % L : col0
+    if (!facing(col)) continue
+    const x0 = 2 * Math.floor(lonX(col) / 2)
+    const y0 = 3 * Math.floor((row * (Hd / H)) / 3)
+    if (!cellOn(x0, y0) || grid[y0 + 1]?.[x0] !== 'S' || grid[y0 + 1]?.[x0 + 1] !== 'S') continue
+    grid[y0 + 1]![x0] = 'K'
+    grid[y0 + 1]![x0 + 1] = 'K'
+  }
+  // the emblem faces you at longitude 0: placed on even columns over the band; characters on the limb stay band
+  if (facing(0)) {
+    const ex = 2 * Math.round((lonX(0) - art[0]!.length / 2) / 2)
+    const ey = 3 * Math.round((pr / sy2 - 0.5 - (art.length - 1) / 2) / 3)
+    for (let j = 0; j < art.length; j += 3)
+      for (let i = 0; i < art[0]!.length; i += 2) {
+        if (!cellOn(ex + i, ey + j)) continue
+        for (let jj = 0; jj < 3; jj++)
+          for (let ii = 0; ii < 2; ii++) {
+            const ch = art[j + jj]?.[i + ii]
+            if (ch && ch !== '.') grid[ey + j + jj]![ex + i + ii] = ch
+          }
+      }
+  }
+  // light from the front right leaves his left edge in shadow, a character at a time; asleep he is all night side
+  each((x0, y0) => {
+    const nx = (x0 + 1 - pc) / R
+    const ny = (sq(y0 + 1) - pr) / R
+    const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny))
+    if (mood === 'sleep' || 0.45 * nx + 0.89 * nz < 0.05) recolor(x0, y0, ch => ch.toLowerCase())
+  })
 
-  // what happens on and around him
-  if (charging || mood === 'happy') {
+  // what happens on and around him: every extra pixel goes through cleanPut, which keeps each character to two colours
+  const dot = (x: number, y: number, ch: string) => cleanPut(grid, x, y / sy2, ch)
+  if (charging || mood === 'happy')
     // the power ring's glow: a flickering halo round his edge
     for (let a = 0; a < 48; a++) {
-      const th = (a / 48) * 2 * Math.PI
       if (charging && (a + fr) % 2) continue
+      const th = (a / 48) * TAU
       dot(pc + (R + 0.6) * Math.cos(th), pr + (R + 0.6) * Math.sin(th), 'Q')
     }
-  }
   if (mood === 'idle' && !charging && Math.floor(fr / (L + IDLE_HOLD)) % 2 === 1) {
     // every other turn, a ship flies past above him, trailing fire
-    const sx = (idleTurn * 1.5) % (W + 6) - 3
-    dot(sx, my - 1, 'U', true)
-    dot(sx - 1, my - 1, 'V', true)
-    dot(sx - 2, my - 1, 'V', true)
+    const sx = 2 * Math.round(((idleTurn * 1.5) % (W + 6) - 3) / 2)
+    dot(sx, 0, 'U')
+    dot(sx - 1, 0, 'V')
+    dot(sx - 2, 0, 'V')
   }
   if (mood === 'read') {
-    // a scanning line sweeps down the planet
-    const row = (fr % N) + my
-    for (let x = 0; x < W; x++) if (onPlanet(x, row) && grid[row]![x] !== 'Y') grid[row]![x] = 'Q'
+    // a scan sweeps down him a character row at a time, lighting poles and band
+    const y0 = 3 * (fr % (Hd / 3))
+    for (let x0 = 0; x0 < W; x0 += 2) recolor(x0, y0, ch => (ch === 'S' ? 'J' : ch === 'B' ? 'I' : ch))
   }
-  if (mood === 'happy') {
-    for (let i = 0; i < 4; i++) {
-      const x = Math.floor(hash01(i, fr) * W)
-      const y = Math.floor(hash01(fr, i) * H)
-      dot(x, y, 'Z')
-    }
-  }
+  if (mood === 'happy') for (let i = 0; i < 4; i++) dot(Math.floor(hash01(i, fr) * W), Math.floor(hash01(fr, i) * H), 'Z')
   if (mood === 'sleep') {
-    // stars twinkle round him; an aurora shimmers over his pole
+    // stars twinkle round him; an aurora shimmers over his top pole, character by character
     for (let i = 0; i < 6; i++) if ((fr + i) % 3) dot(Math.floor(hash01(i, 7) * W), Math.floor(hash01(7, i) * H), 'F')
-    for (let x = 0; x < W; x++) {
-      const y = my + Math.round(1 + 0.8 * Math.sin(x * 0.7 + fr * 0.6))
-      if (onPlanet(x, y)) grid[y]![x] = (x + fr) % 3 ? 'A' : 'a'
-    }
+    for (let x0 = 0; x0 < W; x0 += 2) recolor(x0, 3, ch => (ch === 's' ? ((x0 / 2 + fr) % 3 ? 'A' : 'a') : ch))
   }
   if (mood === 'sad') {
     // a storm cloud hangs over him and rains
     const cw = Math.round(N * 0.6)
     const cx0 = Math.round(pc - cw / 2)
-    for (let x = cx0; x < cx0 + cw; x++) dot(x, my - 1 >= 0 ? my - 1 : 0, 'C', true)
-    for (let x = cx0 + 1; x < cx0 + cw - 1; x++) dot(x, my, 'C', true)
-    for (let i = 0; i < 5; i++) {
-      const x = cx0 + 1 + Math.floor(hash01(i, 3) * (cw - 2))
-      const y = my + 1 + ((fr + i * 3) % (N - 2))
-      dot(x, y, 'R', true)
+    for (let x = cx0; x < cx0 + cw; x++) {
+      dot(x, my - 1, 'C')
+      dot(x, my, 'C')
     }
+    for (let i = 0; i < 5; i++) dot(cx0 + 1 + Math.floor(hash01(i, 3) * (cw - 2)), my + 2 + ((fr + i * 3) % (N - 2)), 'R')
   }
-  if (mood === 'love') {
+  if (mood === 'love')
     // little hearts float up beside him
-    for (let i = 0; i < 4; i++) {
-      const x = i % 2 ? W - 1 - (i >> 1) : i >> 1
-      const y = H - 1 - ((fr + i * 5) % H)
-      dot(x, y, 'P', true)
+    for (let i = 0; i < 4; i++) dot(i % 2 ? W - 1 - (i >> 1) : i >> 1, H - 1 - ((fr + i * 5) % H), 'P')
+  // shocked, he shakes a whole character left and right
+  if (mood === 'shock') {
+    const d = fr % 2 ? 2 : -2
+    for (const line of grid) {
+      const copy = [...line]
+      line.forEach((_, x) => (line[x] = copy[x - d] ?? '.'))
     }
   }
 
@@ -645,18 +699,18 @@ const drawMogo = (f: Face, small: boolean): Cell[][] => {
     C: '#6b7280',
     A: '#5fffc0', a: '#3fd0ff',
     U: '#e8f0ff', V: '#ff9f1c',
+    J: '#f4fff0', I: '#5fd17f', // the read scan, over pole and band
   }
-  return toCells(W, H, (x, y) => paint[grid[y]?.[x] ?? '.'], `mogo:${small}`)
+  return gridCells(W, Hd, paint, grid)
 }
 
 // ------------------------------------------------------------------ Claude
 // The spark: a ring of uneven, round-ended rays meeting in the middle, in Claude orange. Faceless like Mogo,
 // it emotes by how it turns, how its rays stretch and droop, its colour, and what floats around it. Idle, it
 // drifts round its corner in a slow figure eight while it breathes.
-// O ray, o ray's soft edge, H highlighted ray; around it: Z sparkle, F star, P heart, R rain.
+// O ray, H highlighted ray; around it: Z sparkle, F star, P heart, R rain.
 const SPARK = {
   big: { n: 22, margin: [4, 2] as [number, number], width: 0.85 },
-  mini: { n: 12, margin: [2, 1] as [number, number], width: 0.6 },
 }
 // [angle offset in ray widths, length as a share of the radius]: uneven on purpose, like the logo
 const RAYS: [number, number][] = [
@@ -671,8 +725,8 @@ const segment = (px: number, py: number, bx: number, by: number) => {
   return { d: Math.hypot(px - t * bx, py - t * by), t }
 }
 
-const drawClaude = (f: Face, small: boolean): Cell[][] => {
-  const m = small ? SPARK.mini : SPARK.big
+const drawClaude = (f: Face): Cell[][] => {
+  const m = SPARK.big
   const mood = f.mood
   const fr = f.frame
   const N = m.n
@@ -731,16 +785,21 @@ const drawClaude = (f: Face, small: boolean): Cell[][] => {
   // reading: a highlight walks round the rays; thinking: the stretched ones glow
   const lit = mood === 'read' ? fr % K : -1
 
-  const grid: string[][] = Array.from({ length: H }, () => Array<string>(W).fill('.'))
+  // drawn on the sextant grid: Hd rows of 0.667-wide pixels cover the H square rows; a ray pixel is solid or empty
+  // (no soft edge colour, which put a third colour in most characters)
+  const Hd = 3 * Math.round((H * 0.75) / 3)
+  const sy2 = H / Hd
+  const grid: string[][] = Array.from({ length: Hd }, () => Array<string>(W).fill('.'))
+  const glow: boolean[][] = Array.from({ length: Hd }, () => Array<boolean>(W).fill(false))
   const SUB = [-1 / 3, 0, 1 / 3]
-  for (let y = 0; y < H; y++)
+  for (let y = 0; y < Hd; y++)
     for (let x = 0; x < W; x++) {
       let cover = 0
       let hit = -1
       for (const sy of SUB)
         for (const sx of SUB) {
           const px = x + sx - cx
-          const py = y + sy - cy
+          const py = (y + 0.5 + sy) * sy2 - 0.5 - cy
           if (Math.hypot(px, py) < m.width * 1.3) {
             cover++
             continue
@@ -748,7 +807,6 @@ const drawClaude = (f: Face, small: boolean): Cell[][] => {
           for (let k = 0; k < K; k++) {
             const [tx, ty] = tips[k]!
             const { d, t } = segment(px, py, tx, ty)
-            // the ray narrows a little toward its round tip
             if (d <= m.width * (1.15 - 0.3 * t)) {
               cover++
               hit = k
@@ -756,21 +814,26 @@ const drawClaude = (f: Face, small: boolean): Cell[][] => {
             }
           }
         }
-      if (cover >= 4) grid[y]![x] = hit === lit && hit >= 0 ? 'H' : mood === 'think' && hit >= 0 && stretch(hit) > 0.93 ? 'H' : 'O'
-      else if (cover >= 2) grid[y]![x] = 'o'
+      if (cover >= 4) {
+        grid[y]![x] = 'O'
+        glow[y]![x] = hit >= 0 && (hit === lit || (mood === 'think' && stretch(hit) > 0.93))
+      }
+    }
+  // a highlighted ray lights up whole characters (every ray pixel in them), so no character mixes O, H and empty
+  for (let y = 0; y < Hd; y += 3)
+    for (let x = 0; x < W; x += 2) {
+      let lights = false
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 2; i++) lights ||= !!glow[y + j]?.[x + i]
+      if (lights) for (let j = 0; j < 3; j++) for (let i = 0; i < 2; i++) if (grid[y + j]?.[x + i] === 'O') grid[y + j]![x + i] = 'H'
     }
 
-  const dot = (x: number, y: number, ch: string, over = false) => {
-    const xi = Math.round(x)
-    const yi = Math.round(y)
-    if (grid[yi]?.[xi] !== undefined && (over || grid[yi]![xi] === '.')) grid[yi]![xi] = ch
-  }
+  const dot = (x: number, y: number, ch: string) => cleanPut(grid, x, y * (Hd / H), ch)
   if (mood === 'happy' || mood === 'code')
     for (let i = 0; i < (mood === 'happy' ? 5 : 2); i++) dot(Math.floor(hash01(i, fr) * W), Math.floor(hash01(fr, i) * H), 'Z')
   if (mood === 'sleep')
     for (let i = 0; i < 6; i++) if ((fr + i) % 3) dot(Math.floor(hash01(i, 7) * W), Math.floor(hash01(7, i) * (H - my * 2)), 'F')
   if (mood === 'love')
-    for (let i = 0; i < 4; i++) dot(i % 2 ? W - 1 - (i >> 1) : i >> 1, H - 1 - ((fr + i * 5) % H), 'P', true)
+    for (let i = 0; i < 4; i++) dot(i % 2 ? W - 1 - (i >> 1) : i >> 1, H - 1 - ((fr + i * 5) % H), 'P')
   if (mood === 'sad')
     for (let i = 0; i < 4; i++) dot(cx - N / 3 + hash01(i, 3) * (N * 0.66), (fr * 2 + i * 4) % H, 'R')
 
@@ -784,133 +847,40 @@ const drawClaude = (f: Face, small: boolean): Cell[][] => {
     : '#d97757'
   const paint: Record<string, string> = {
     O: main,
-    o: flash ? '#d0d0d0' : mood === 'love' ? '#c2477a' : mood === 'sleep' ? '#5e3e32' : '#a8583f',
     H: '#f5b393',
     Z: fr % 2 ? '#fff6a8' : '#ffffff',
     F: '#c8d0e0',
     P: '#ff7aa8',
     R: '#6fb6ff',
   }
-  return toCells(W, H, (x, y) => paint[grid[y]?.[x] ?? '.'], `claude:${small}`)
+  return gridCells(W, Hd, paint, grid)
 }
 
-const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
-  if (v.name === 'mogo') return drawMogo(f, small)
-  if (v.name === 'claude') return drawClaude(f, small)
-  if (small && v.mini) return drawCat(f, v.mini, false)
+const drawCat = (f: Face, v: Variant): Cell[][] => {
+  if (v.name === 'mogo') return drawMogo(f)
+  if (v.name === 'claude') return drawClaude(f)
+  if (v.grid) return drawGrid(f, v)
+  // square-pixel art squeezed onto the sextant grid (dggL): blink, pose, then a hop on the breath beat
   const look = LOOKS[f.mood]
   const isBlink = f.blink && f.mood !== 'sleep' && f.mood !== 'happy' && f.mood !== 'love'
-  const eyeName = isBlink ? 'shut' : (look.eyes[f.frame % look.eyes.length] ?? 'idle')
   const W = v.body[0]?.length ?? 0
-  const H = v.body.length + PAD
   const sprite = v.body.map(row => row.split(''))
-
-  // antenna tips sway outward and back every 2s
-  const spread = Math.floor(f.frame / 4) % 2
-  const top = v.body[0]?.split('') ?? []
-  const tips: string[] = top.map(() => '.')
-  top.forEach((c, x) => {
-    const nx = x < W / 2 ? x - spread : x + spread
-    if (c !== '.' && nx >= 0 && nx < W) tips[nx] = c
-  })
-  if (v.sway !== false) sprite[0] = tips
-
-  if (v.face !== false) {
-    v.eyes.forEach(([x0, y0]) => {
-      ;(EYES[eyeName] ?? EYES.idle!).forEach((row, dy) => {
-        row.split('').forEach((p, dx) => {
-          const line = sprite[y0 + dy]
-          if (line) line[x0 + dx] = p
-        })
-      })
-    })
-    const [mx, my] = v.mouth
-    ;(MOUTHS[look.mouth] ?? MOUTHS.cat!).forEach((row, dy) => {
-      row.split('').forEach((p, dx) => {
-        const line = sprite[my + dy]
-        if (line && p === 'M') line[mx + dx] = 'M'
-      })
-    })
-  }
-  // art with its own face shuts its eyes for blinks and sleep
   if (v.blink && (isBlink || f.mood === 'sleep'))
     v.blink.forEach(([x, y, ch]) => {
       const line = sprite[y]
       if (line) line[x] = ch
     })
   v.pose?.(sprite, f)
-
-  // mini: halve the sprite, each 2x2 block becoming one pixel. Face features win
-  // over fur so the face survives; a block stays empty only when 3 of 4 pixels are.
-  let grid = sprite
-  let W2 = W
-  let H2 = H
-  if (small) {
-    const RANK = 'RCEPMTWXHBY'
-    grid = []
-    for (let y = 0; y < v.body.length; y += 2) {
-      const out: string[] = []
-      for (let x = 0; x < W; x += 2) {
-        const px = [sprite[y]?.[x], sprite[y]?.[x + 1], sprite[y + 1]?.[x], sprite[y + 1]?.[x + 1]]
-        const solid = px.filter((c): c is string => c !== undefined && c !== '.')
-        const feature = [...RANK].find(r => solid.includes(r))
-        out.push(solid.length < 2 ? '.' : (feature ?? solid[0]!))
-      }
-      grid.push(out)
-    }
-    W2 = grid[0]?.length ?? 0
-    H2 = grid.length
-  }
-  if (small && v.miniEyes)
-    v.miniEyes.at.forEach(([x, y]) => {
-      const line = grid[y]
-      if (line) line[x] = isBlink || f.mood === 'sleep' ? 'F' : v.miniEyes!.ch
-    })
-
-  // breathing: everything above the bottom two rows settles one pixel; the feet stay planted
-  if (!v.aligned && look.breath[f.frame % look.breath.length]) {
-    const keep = 2
-    const k = grid.length - keep
-    const blank = (grid[0] ?? []).map(() => '.')
-    grid = [blank, ...grid.slice(0, k - 1), ...grid.slice(k)]
-  }
-
-  if (v.outline) {
-    grid = outlined(grid)
-    W2 += 2
-    H2 += 2
-  }
-
-  // aligned art can't breathe a pixel, so it bops: four spare source rows (one character row after the 3-in-4
-  // squeeze), above it at rest and below it on a breath beat, so it hops up a character and settles back
-  if (v.aligned) {
-    const spare = Array.from({ length: 4 }, () => Array<string>(W2).fill('.'))
-    const n = look.breath.length
-    const hop = !!look.breath[f.frame % n] && !look.breath[(f.frame + n - 1) % n] // a quick hop on the beat, then down
-    grid = hop ? [...grid, ...spare] : [...spare, ...grid]
-    H2 += 4
-  }
-
-  const [mx0, my0] = look.motion[f.frame % look.motion.length] ?? [0, 0]
-  // sideways jitter is too much at half width; keep only the bob
-  const sx = small || v.aligned ? 0 : mx0
-  const sy = my0
+  // it can't breathe a pixel (that would knock it off the grid), so it bops: four spare source rows (one character
+  // row after the 3-in-4 squeeze), above it at rest and below it on the beat, so it hops up a character and back
+  const spare = Array.from({ length: 4 }, () => Array<string>(W).fill('.'))
+  const n = look.breath.length
+  const hop = !!look.breath[f.frame % n] && !look.breath[(f.frame + n - 1) % n]
+  const grid = hop ? [...sprite, ...spare] : [...spare, ...sprite]
   const paint = spritePaint(f, v, look)
-  return toCells(W2, H2, (x, y) => paint[grid[y - sy]?.[x - sx] ?? '.'], `${v.name}:${small}`)
+  return toCells(W, grid.length, (x, y) => paint[grid[y]?.[x] ?? '.'], v.name)
 }
 
-// outline: pad one pixel all round, then every empty pixel touching the sprite becomes O
-const outlined = (grid: string[][]): string[][] => {
-  const blankRow = Array<string>((grid[0]?.length ?? 0) + 2).fill('.')
-  const padded = [blankRow, ...grid.map(row => ['.', ...row, '.']), [...blankRow]]
-  const solid = (y: number, x: number) => {
-    const c = padded[y]?.[x]
-    return c !== undefined && c !== '.' && c !== 'O'
-  }
-  return padded.map((row, y) =>
-    row.map((c, x) => (c === '.' && (solid(y - 1, x) || solid(y + 1, x) || solid(y, x - 1) || solid(y, x + 1)) ? 'O' : c)),
-  )
-}
 
 // the colour of each sprite letter: the cat's palette, then the look's own colours over it
 const spritePaint = (f: Face, v: Variant, look: Look): Record<string, string | undefined> => ({
@@ -927,11 +897,36 @@ const spritePaint = (f: Face, v: Variant, look: Look): Record<string, string | u
   R: '#ff4d6d',
   // dggL's LED band: one colour at a time, cycling round the wheel like the emote; asleep it glows dim
   X: hslHex((f.frame * 40) % 360, 1, f.mood === 'sleep' ? 0.3 : 0.6),
-  O: v.outline,
   ...v.paint,
   // the heart flashes pink when petted, whatever colour the look gives it
   H: f.mood === 'love' && f.frame % 2 ? '#ff7aa8' : (v.paint?.H ?? '#e8193c'),
 })
+
+// a look drawn straight in sextant pixels: eyes and mouth follow the mood (the antenna tips glow its colour), a
+// blink shuts the eyes, and on a breath beat it hops up a character row (a pixel would break the grid)
+const drawGrid = (f: Face, v: Variant): Cell[][] => {
+  const g = v.grid!
+  const look = LOOKS[f.mood]
+  const isBlink = f.blink && f.mood !== 'sleep' && f.mood !== 'happy' && f.mood !== 'love'
+  const eyeName = isBlink ? 'shut' : (look.eyes[f.frame % look.eyes.length] ?? 'idle')
+  const W = g.body[0]?.length ?? 0
+  let grid = g.body.map(row => row.split(''))
+  const stamp = (art: string[], x0: number, y0: number) =>
+    art.forEach((row, dy) =>
+      row.split('').forEach((p, dx) => {
+        const line = grid[y0 + dy]
+        if (line && p !== '.') line[x0 + dx] = p
+      }),
+    )
+  g.eyes.forEach(([x, y]) => stamp(GRID_EYES[eyeName] ?? GRID_EYES.idle!, x, y))
+  g.nose.forEach(([x, y]) => stamp(['P'], x, y))
+  stamp(GRID_MOUTHS[look.mouth] ?? GRID_MOUTHS.cat!, g.mouth[0], g.mouth[1])
+  const spare = Array.from({ length: 3 }, () => Array<string>(W).fill('.'))
+  const n = look.breath.length
+  const hop = !!look.breath[f.frame % n] && !look.breath[(f.frame + n - 1) % n]
+  grid = hop ? [...grid, ...spare] : [...spare, ...grid]
+  return gridCells(W, grid.length, spritePaint(f, v, look), grid)
+}
 
 // ---------------------------------------------------------------- his lines
 const pick = (xs: string[]) => xs[Math.floor(Math.random() * xs.length)] ?? ''
@@ -958,8 +953,6 @@ const GLORP = {
   pet: ['purrrrrglorp', ':3', 'antennae wiggling happily', 'you may continue petting'],
   sleep: ['zzz... glorp... zzz'],
   levelUp: ['glorp grew to level'],
-  mini: ['smol glorp mode'],
-  big: ['BIG GLORP'],
   restyle: ['new look. glorp!', 'shapeshifting complete', 'do you like this one?'],
 }
 type Lines = typeof GLORP
@@ -987,8 +980,6 @@ const MOGO: Lines = {
   pet: ['mogo is... fond of this.', 'the forests ripple happily.', 'a warm breeze crosses mogo.', 'you may continue. mogo permits it.'],
   sleep: ['zzz... mogo dreams of nebulae... zzz'],
   levelUp: ['mogo grew to level'],
-  mini: ['mogo, compact.'],
-  big: ['MOGO, FULL SIZE.'],
   restyle: ['mogo has returned to orbit.'],
 }
 
@@ -1015,8 +1006,6 @@ const CLAUDE: Lines = {
   pet: ['aw, thank you.', 'rays tingling happily.', '✻ ✻ ✻', 'this is very nice. keep going.'],
   sleep: ['zzz... dreaming in tokens... zzz'],
   levelUp: ['spark grew to level'],
-  mini: ['compact spark mode.'],
-  big: ['BIG SPARK.'],
   restyle: ['claude mode! ✻', 'hi, it me. the spark.'],
 }
 
@@ -1043,8 +1032,6 @@ const DGGL: Lines = {
   pet: ['dggL', 'dggL dggL', 'aww dggL', 'more pets pls'],
   sleep: ['zzz... dggL... zzz'],
   levelUp: ['dggL grew to level'],
-  mini: ['smol dggL'],
-  big: ['BIG dggL'],
   restyle: ['dggL', 'hi chat! dggL'],
 }
 
@@ -1114,8 +1101,6 @@ export const register: Register = on => {
       await $.store.set('variant', at)
       await $.store.set(key, true)
     }
-    const savedMini = await $.store.get('mini')
-    await update($, mini, () => (typeof savedMini === 'boolean' ? savedMini : true))
     await say($, 'idle', pick((await lines($)).hello))
 
     let n = 0
@@ -1183,8 +1168,7 @@ export const register: Register = on => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const v = VARIANTS[(await read($, variant)) % VARIANTS.length] ?? VARIANTS[0]!
     const buddy = buddyOf(v.name)
-    const small = await read($, mini)
-    const art = drawCat(f, v, small)
+    const art = drawCat(f, v)
     const floatColor = f.mood === 'shock' ? 'cyan' : f.mood === 'love' ? '#ff4d6d' : 'gray'
     const floats = LOOKS[f.mood].float
     const float = floats[f.frame % floats.length] ?? ''
@@ -1204,15 +1188,14 @@ export const register: Register = on => {
           ))}
         </Box>
         <Box flexDirection="column" paddingLeft={1}>
-          {small ? null : <Text color={floatColor}>{float || ' '}</Text>}
-          {small ? null : <Text> </Text>}
+          <Text color={floatColor}>{float || ' '}</Text>
+          <Text> </Text>
           <Text>
             <Text dimColor>{'< '}</Text>
             {f.line.slice(0, f.shown)}
             <Text dimColor>{isTyping ? '▌' : ''}</Text>
-            {small && float ? <Text color={floatColor}>{` ${float}`}</Text> : null}
           </Text>
-          {small ? null : <Text> </Text>}
+          <Text> </Text>
           <Text dimColor>
             lvl {level(p.xp)} · belly {'█'.repeat(b)}
             {'░'.repeat(5 - b)} · pets {p.pets}
@@ -1227,20 +1210,6 @@ export const register: Register = on => {
                 await update($, pet, x => ({ ...x, pets: x.pets + 1 }))
                 await say($, 'love', pick((await lines($)).pet))
                 await $.store.set('pet', await read($, pet))
-              }}
-            />
-            <Text> </Text>
-            <Button
-              key="size"
-              label={small ? 'size: mini' : 'size: big'}
-              hotkey="z"
-              plain
-              onPress={async () => {
-                const nextMini = !(await read($, mini))
-                await update($, mini, () => nextMini)
-                await $.store.set('mini', nextMini)
-                const L = await lines($)
-                await say($, 'happy', pick(nextMini ? L.mini : L.big))
               }}
             />
             <Text> </Text>
