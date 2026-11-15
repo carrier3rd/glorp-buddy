@@ -236,15 +236,15 @@ const VARIANTS: Variant[] = [
       '.....DDBFFFFFFFFFGFFFBBBDD....',
       '......DDFGGGFFFFFGGGFFBDD.....',
       '.......DGGGGGGGGGGGGGGDDD.....',
-      '.......DGGEHHHEEHHHEGGDDD.....',
-      '.......DGGHHHHHHHHHHGGEDDD....',
-      '......DDGGHHHHHHHHHHGGEEDD....',
-      '......DDEEHHHHHHHHHHEEDEDD....',
-      '.....DDEEEEHHHHHHHHEEEDEDD....',
-      '.....DDEEEEEHHHHHHEEEEEEEDD...',
-      '.....DEEEEEEEHHHHEEEEEEEEDD...',
-      '.....DEEEEEEEEHHEEEEEEEEEDD...',
-      '....DDEEEEE...HH..EEEEEEDDD...',
+      '.......DGGGGHHGGHHGGGGDDD.....',
+      '.......DGGGHHHHHHHHGGGEDDD....',
+      '......DDGGGHHHHHHHHGGGEEDD....',
+      '......DDGGGGHHHHHHGGGGDEDD....',
+      '.....DDEEEGGHHHHHHGGEEDEDD....',
+      '.....DDEEEGGGHHHHGGGEEEEEDD...',
+      '.....DEEEEGGGGHHGGGGEEEEEDD...',
+      '.....DEEEEGGGGHHGGGGEEEEEDD...',
+      '..............................',
     ],
     eyes: [],
     mouth: [0, 0],
@@ -885,13 +885,15 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
   // squeeze), above it at rest and below it on a breath beat, so it hops up a character and settles back
   if (v.aligned) {
     const spare = Array.from({ length: 4 }, () => Array<string>(W2).fill('.'))
-    grid = look.breath[f.frame % look.breath.length] ? [...grid, ...spare] : [...spare, ...grid]
+    const n = look.breath.length
+    const hop = !!look.breath[f.frame % n] && !look.breath[(f.frame + n - 1) % n] // a quick hop on the beat, then down
+    grid = hop ? [...grid, ...spare] : [...spare, ...grid]
     H2 += 4
   }
 
   const [mx0, my0] = look.motion[f.frame % look.motion.length] ?? [0, 0]
   // sideways jitter is too much at half width; keep only the bob
-  const sx = small ? 0 : v.aligned ? 2 * mx0 : mx0
+  const sx = small || v.aligned ? 0 : mx0
   const sy = my0
   const paint = spritePaint(f, v, look)
   return toCells(W2, H2, (x, y) => paint[grid[y - sy]?.[x - sx] ?? '.'], `${v.name}:${small}`)
