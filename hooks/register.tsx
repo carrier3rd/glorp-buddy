@@ -30,8 +30,9 @@ type Variant = {
   skin?: Partial<Record<Mood, string>>
   outline?: string // a one-pixel outline round the whole sprite in this colour, like an emote's
   face?: boolean // false: no eyes or mouth drawn over the body (the art already has its face)
-  blink?: { at: [number, number][]; to: string } // art with its own face: these pixels become `to` to shut the eyes
+  blink?: [number, number, string][] // art with its own face: these pixels change colour to shut the eyes
   pose?: (sprite: string[][], f: Face) => void // draws extras for a mood (keyboard, glasses, nightcap) onto the art
+  aligned?: boolean // art lined up with the sextant grid: no one-pixel breathing, and it shuffles a whole character
   miniEyes?: { at: [number, number][]; ch: string } // mini mode: eye pixels put back after halving (blush can swallow them)
   mini?: Variant // drawn instead, at full size, in mini mode
 }
@@ -44,48 +45,42 @@ const dgglPose = (s: string[][], f: Face) => {
   const row = (y: number, x0: number, x1: number, c: string) => {
     for (let x = x0; x <= x1; x++) put(x, y, c)
   }
+  // In sextants dggL is shifted down one row, so source rows 15-17, 23-25 and 27-29 each fill exactly one row of
+  // characters, and characters start on even columns. The poses keep to those blocks so no character gets a third
+  // colour (rows 14, 18, 22, 26 and 30 are the ones the 3-in-4 squeeze drops).
   if (f.mood === 'code') {
-    // put the heart away and type: a keyboard across the bottom, one hand down on the keys each beat, a key lit
-    // (the black around the heart is its hands; they come off it too: chin first, then jacket)
+    // put the heart away (its black outline is the hands holding it): chin first, then jacket
     s.forEach((line, y) =>
       line.forEach((c, x) => {
         if (y === 21 && c === 'G') put(x, y, 'F')
         else if (y > 21 && (c === 'H' || c === 'W' || c === 'G')) put(x, y, 'E')
       }),
     )
-    row(27, 4, 25, 'K')
-    for (const y of [28, 29]) for (let x = 5; x <= 24; x++) put(x, y, (x - (y === 29 ? 1 : 0)) % 3 ? 'Q' : 'K')
-    put(4, 28, 'K'), put(25, 28, 'K'), put(4, 29, 'K'), put(25, 29, 'K')
-    row(30, 4, 25, 'K')
-    const lit = 5 + ((f.frame * 7) % 20)
-    if (s[28]?.[lit] === 'Q') put(lit, 28, 'A')
+    // the keyboard fills one character row: dark on 27 and 29, a key in every other column of 28, one key lit
+    row(27, 4, 25, 'K'), row(29, 4, 25, 'K')
+    for (let x = 4; x <= 25; x++) put(x, 28, x % 2 ? 'K' : 'Q')
+    put(6 + 2 * ((f.frame * 3) % 10), 28, 'A')
+    // hands: a block of face colour on the jacket just above, one down on the keys, one lifted, swapping each beat
     const left = f.frame % 2 === 0
-    // a hand: four fingers of face colour in a black outline, the sleeve above; the down hand sits on the keys
-    for (const [x0, down] of [[7, left], [18, !left]] as const) {
-      const y = down ? 27 : 25
-      row(y - 1, x0, x0 + 4, 'G')
-      put(x0, y, 'G'), row(y, x0 + 1, x0 + 3, 'F'), put(x0 + 4, y, 'G')
-      row(y + 1, x0, x0 + 4, 'G')
+    for (const [x0, down] of [[8, left], [18, !left]] as const) {
+      const y = down ? 24 : 23
+      row(y, x0, x0 + 3, 'F'), row(y + 1, x0, x0 + 3, 'F')
     }
   }
   if (f.mood === 'read') {
-    // glasses: a light frame round each eye (black would melt into the eyes and smile), a bridge, arms to the hair
-    const lens = (x0: number, y0: number) => {
-      row(y0, x0, x0 + 4, 'Q'), row(y0 + 3, x0, x0 + 4, 'Q')
-      put(x0, y0 + 1, 'Q'), put(x0, y0 + 2, 'Q'), put(x0 + 4, y0 + 1, 'Q'), put(x0 + 4, y0 + 2, 'Q')
-    }
-    lens(6, 14), lens(17, 15)
-    row(16, 11, 16, 'Q')
-    row(15, 4, 5, 'Q'), row(16, 22, 24, 'Q')
+    // glasses: lenses of light grey filling whole characters round each eye (the eyes show through), a bridge
+    for (let y = 15; y <= 17; y++)
+      for (const [x0, x1] of [[6, 11], [18, 23]] as const)
+        for (let x = x0; x <= x1; x++) if (s[y]?.[x] !== 'G') put(x, y, 'Q')
+    row(15, 14, 15, 'Q')
   }
   if (f.mood === 'sleep') {
-    // a nightcap flopping to the right with a pompom; the big smile becomes a small sleepy mouth
-    const cap: [number, number, number][] = [[0, 23, 25], [1, 20, 25], [2, 16, 24], [3, 12, 23], [4, 9, 22], [5, 7, 22]]
-    for (const [y, x0, x1] of cap) row(y, x0, x1, 'N')
-    row(6, 6, 23, 'W')
-    for (const [x, y] of [[26, 0], [27, 0], [26, 1], [27, 1], [28, 1]] as const) put(x, y, 'W')
+    // a nightcap flopping to the right with a pompom, its edges on character boundaries (rows 0-1 and 3-5 are a
+    // character row each, columns pair up from even ones); the big smile becomes a small sleepy mouth on row 17
+    for (const y of [0, 1]) row(y, 20, 25, 'N'), row(y, 26, 27, 'W')
+    for (const y of [3, 4, 5]) row(y, 8, 23, 'N')
     for (let y = 17; y <= 19; y++) for (let x = 11; x <= 17; x++) if (s[y]?.[x] === 'G') put(x, y, 'F')
-    row(18, 13, 15, 'G')
+    row(17, 14, 15, 'G')
   }
 }
 
@@ -254,9 +249,11 @@ const VARIANTS: Variant[] = [
     mouth: [0, 0],
     face: false,
     sway: false,
-    // the top row of each eye turns to face to shut it, leaving a closed-eye line
-    blink: { at: [[8, 15], [9, 15], [19, 16], [20, 16]], to: 'F' },
+    // shut eyes: the left one's lower row turns blush, the right one's upper row face, leaving a line each
+    // (chosen so neither character needs a third colour)
+    blink: [[8, 16, 'B'], [9, 16, 'B'], [19, 16, 'F'], [20, 16, 'F']],
     pose: dgglPose,
+    aligned: true,
     miniEyes: { at: [[4, 7], [10, 7]], ch: 'G' },
     // K keyboard, Q keys, A the key being pressed, N nightcap
     paint: {
@@ -836,9 +833,9 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
   }
   // art with its own face shuts its eyes for blinks and sleep
   if (v.blink && (isBlink || f.mood === 'sleep'))
-    v.blink.at.forEach(([x, y]) => {
+    v.blink.forEach(([x, y, ch]) => {
       const line = sprite[y]
-      if (line) line[x] = v.blink!.to
+      if (line) line[x] = ch
     })
   v.pose?.(sprite, f)
 
@@ -866,11 +863,11 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
   if (small && v.miniEyes)
     v.miniEyes.at.forEach(([x, y]) => {
       const line = grid[y]
-      if (line) line[x] = isBlink || f.mood === 'sleep' ? (v.blink?.to ?? '.') : v.miniEyes!.ch
+      if (line) line[x] = isBlink || f.mood === 'sleep' ? 'F' : v.miniEyes!.ch
     })
 
   // breathing: everything above the bottom two rows settles one pixel; the feet stay planted
-  if (look.breath[f.frame % look.breath.length]) {
+  if (!v.aligned && look.breath[f.frame % look.breath.length]) {
     const keep = 2
     const k = grid.length - keep
     const blank = (grid[0] ?? []).map(() => '.')
@@ -885,7 +882,7 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
 
   const [mx0, my0] = look.motion[f.frame % look.motion.length] ?? [0, 0]
   // sideways jitter is too much at half width; keep only the bob
-  const sx = small ? 0 : mx0
+  const sx = small ? 0 : v.aligned ? 2 * mx0 : mx0
   const sy = my0
   const paint = spritePaint(f, v, look)
   return toCells(W2, H2, (x, y) => paint[grid[y - sy]?.[x - sx] ?? '.'], `${v.name}:${small}`)
