@@ -7,11 +7,11 @@ A lil green alien cat that lives in the band above your Claude Code prompt and r
 - Glances around, blinks and breathes while idle; falls asleep (zZ) after 10 quiet minutes
 - Talks in a little typewriter speech bubble
 - Gains levels from activity, gets hungry if you don't prompt it, and keeps its stats between sessions
-- Press `p` to pet it, `z` to switch between mini (default) and big, `b` to switch buddy (glorp, mogo, claude, dggL), and `s` to cycle glorp's five looks (classic, chonk, antenna, derp, smol); the style button only shows for glorp, the others have one look each
+- Press `p` to pet it, `b` to switch buddy (glorp, mogo, claude, dggL), and `s` to cycle glorp's five looks (classic, chonk, antenna, derp, smol); the style button only shows for glorp, the others have one look each
 
 ## Drawn in sextants
 
-Every buddy is drawn with sextant characters (🬀-🬻), which split a character into 2x3 pixels, so they take about half the width and height the old half-blocks did with the same detail. Big glorp is about 10x4 characters, Mogo and Claude about 15x7, dggL 15x8. Your terminal font needs Unicode 13 sextants (Cascadia, GNOME Terminal and most current terminals have them).
+Every buddy is drawn with sextant characters (🬀-🬻), which split a character into 2x3 pixels. A character can show only two colours, so every design is drawn to the character grid: each feature owns whole characters, extras (sparkles, rain, hearts, the ship) are only placed where a character keeps two colours, and nothing breathes by a pixel (they hop a character row on the beat instead). No character ever bleeds a third colour. Glorp is about 14x6 characters, Mogo and Claude about 14x7, dggL 15x9. Your terminal font needs Unicode 13 sextants (Cascadia, GNOME Terminal and most current terminals have them).
 
 ## Mogo
 
@@ -33,7 +33,7 @@ The claude look is the orange Claude spark: a ring of uneven rays that turns and
 
 ## dggL
 
-dggL as DGG drew it on r/place 2022 (before the Nordic union gave it a viking helmet): blue swoopy hair, cyan face, dot eyes, a big smile, pink blush, hugging an orange heart, pixel for pixel in r/place's flat palette. Big mode is 15 columns x 8 rows; mini is half that. It blinks, breathes, shuffles, and its heart flashes pink when petted. It puts the heart down to type on a keyboard while Claude edits or runs commands, wears glasses while reading or searching, and pulls on a nightcap to sleep. It talks like a friendly chatter.
+dggL as DGG drew it on r/place 2022 (before the Nordic union gave it a viking helmet): blue swoopy hair, cyan face, dot eyes, a big smile, pink blush, hugging an orange heart, pixel for pixel in r/place's flat palette. It blinks, hops on the beat, and its heart (redrawn with a one-pixel outline so it fits the grid) flashes pink when petted. It puts the heart down to type on a keyboard while Claude edits or runs commands, wears glasses while reading or searching, and pulls on a nightcap to sleep. It talks like a friendly chatter.
 
 ## Install
 
