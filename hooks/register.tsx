@@ -228,27 +228,27 @@ const VARIANTS: Variant[] = [
       'DDDDDDEEEEEEEEEEEEEEEEEEEEEDD.',
       'DDDEEEEEEEDDDDEEEEEEEEEEEEEDDD',
       '.DDDEEEDDDDDDDDEEEEEDDDEEEEDDD',
-      '.DDDDDDDDDFFFDDDEEDDDDDDEEEDDD',
+      '.DDDDDDDDDFFFDDDDDDDDDDDEEEDDD',
       '..DDDDDFFFFFFFDDDDDDFFFDDEEEDD',
       '...DDFFFFFFFFFFFFFFFFFFFDDEEDD',
       '...DDFFFFFFFFFFFFFFFFFFFFDDDD.',
-      '...DDFFFGGFFFFFFFFFFFFFFFFDD..',
+      '...DDBFFGGFFFFFFFFFFFFFFFFDD..',
       '...DDBFBGGFFFFFFFFFGGFFFFFDD..',
-      '...DDBBBBBFGGFFFGGFGGBBBFBDD..',
+      '...DDBBBBBFGGFFFGGFGGFBBFBDD..',
       '....DDBBBBFGGGGGGGFFFBBBBBDD..',
-      '....DDBBBFFFGGGGGFFFFBBBBDD...',
+      '....DDBBFFFFGGGGGFFFFBBBDDD...',
       '.....DDBFFFFFFFFFGFFFBBBDD....',
       '......DDFGGGFFFFFGGGFFBDD.....',
       '.......DGGGGGGFGGGGGGDDDD.....',
       '.......DGGHHGGGGGHHHGGDDD.....',
-      '.......DGHWWWGGGHHHHGGEDDD....',
-      '......DDDDDDWHHHHHDDDDEEDD....',
+      '.......DGGHHHGGGHHHHGGEDDD....',
+      '......DDDDDDHHHHHHDDDDEEDD....',
       '......DDDEEDDHHHHDDEEDDEDD....',
       '.....DDEEEEEDHHHHDEEEEDEDD....',
       '.....DDEEEEDDHHHHDDEEEEEEDD...',
-      '.....DEEEEDDHHHHH.DDEEEEEDD...',
+      '.....DEEEEDDHHHHHDDDEEEEEDD...',
       '.....DEEEED..HHH...DEEEEEDD...',
-      '....DDEEEEE...H...EEEEEEEDD...',
+      '....DDEEEEE...H...EEEEEEDDD...',
     ],
     eyes: [],
     mouth: [0, 0],
@@ -335,6 +335,10 @@ const dist2 = (a: string | undefined, b: string | undefined) => {
   const [p, q] = [rgbOf(a), rgbOf(b)]
   return (p[0]! - q[0]!) ** 2 + (p[1]! - q[1]!) ** 2 + (p[2]! - q[2]!) ** 2
 }
+const lum = (hex: string) => {
+  const [r, g, b] = rgbOf(hex)
+  return 0.3 * r! + 0.59 * g! + 0.11 * b!
+}
 const sextantChar = (bits: number) =>
   bits === 0 ? ' '
   : bits === 63 ? '█'
@@ -352,10 +356,14 @@ const toSextants = (W: number, H: number, at: (x: number, y: number) => string |
       const kinds = [...new Set(px)]
       let pair: (string | undefined)[] = kinds
       if (kinds.length > 2) {
+        // losing a thin dark detail (an eye, a line of outline or smile: dark and only 1-2 pixels here) costs more
+        // than losing the same amount of skin, so those survive where three colours meet
+        const weight = (c: string | undefined) =>
+          c !== undefined && lum(c) < 70 && px.filter(p => p === c).length <= 2 ? 2.5 : 1
         let best = Infinity
         for (let i = 0; i < kinds.length; i++)
           for (let j = i + 1; j < kinds.length; j++) {
-            const e = px.reduce((s, c) => s + Math.min(dist2(c, kinds[i]), dist2(c, kinds[j])), 0)
+            const e = px.reduce((s, c) => s + weight(c) * Math.min(dist2(c, kinds[i]), dist2(c, kinds[j])), 0)
             if (e < best) [best, pair] = [e, [kinds[i], kinds[j]]]
           }
       }
@@ -390,10 +398,38 @@ const hslHex = (h: number, s: number, l: number) => {
 // pixel rows -> terminal rows, in sextants (2x3 pixels a character, see toSextants). Every look's art is drawn in
 // square pixels; sextant pixels are 3:4, so keep every column and three rows in four to hold its proportions.
 // Everything comes out about half the width and height the old half-blocks (1x2 pixels a character) took.
-const toCells = (W: number, H: number, at: (x: number, y: number) => string | undefined): Cell[][] => {
+// Alignment: a sextant character holds two colours, so colour edges falling mid-character bleed. Each look is
+// shifted by the 0-1 columns and 0-2 rows that leave the fewest characters needing three colours, worked out on the
+// first frame it draws and kept, so it never jumps between frames.
+const ALIGN = new Map<string, [number, number]>()
+const mixedCells = (W: number, H: number, at: (x: number, y: number) => string | undefined) => {
+  let n = 0
+  for (let y = 0; y < H; y += 3)
+    for (let x = 0; x < W; x += 2) {
+      const seen = new Set<string | undefined>()
+      for (let k = 0; k < 6; k++) seen.add(at(x + (k % 2), y + (k >> 1)))
+      if (seen.size > 2) n++
+    }
+  return n
+}
+const toCells = (W: number, H: number, at: (x: number, y: number) => string | undefined, key = ''): Cell[][] => {
   const rows = Math.max(1, Math.round(H * 0.75))
   // which rows go: sampling at a quarter keeps rows 0 1 _ 3 4 5 _ 7..., which suits the faces (eyes and smiles survive)
-  return toSextants(W, rows, (x, y) => at(x, Math.min(H - 1, Math.floor(((y + 0.25) * H) / rows))))
+  const squeezed = (x: number, y: number) =>
+    y < 0 || x < 0 ? undefined : at(x, Math.min(H - 1, Math.floor(((y + 0.25) * H) / rows)))
+  let off = ALIGN.get(key)
+  if (!off) {
+    off = [0, 0]
+    let fewest = Infinity
+    for (let oy = 0; oy < 3; oy++)
+      for (let ox = 0; ox < 2; ox++) {
+        const n = mixedCells(W + ox, rows + oy, (x, y) => squeezed(x - ox, y - oy))
+        if (n < fewest) [fewest, off] = [n, [ox, oy]]
+      }
+    if (key) ALIGN.set(key, off)
+  }
+  const [ox, oy] = off
+  return toSextants(W + ox, rows + oy, (x, y) => squeezed(x - ox, y - oy))
 }
 
 // ------------------------------------------------------------------ Mogo
@@ -612,7 +648,7 @@ const drawMogo = (f: Face, small: boolean): Cell[][] => {
     A: '#5fffc0', a: '#3fd0ff',
     U: '#e8f0ff', V: '#ff9f1c',
   }
-  return toCells(W, H, (x, y) => paint[grid[y]?.[x] ?? '.'])
+  return toCells(W, H, (x, y) => paint[grid[y]?.[x] ?? '.'], `mogo:${small}`)
 }
 
 // ------------------------------------------------------------------ Claude
@@ -757,7 +793,7 @@ const drawClaude = (f: Face, small: boolean): Cell[][] => {
     P: '#ff7aa8',
     R: '#6fb6ff',
   }
-  return toCells(W, H, (x, y) => paint[grid[y]?.[x] ?? '.'])
+  return toCells(W, H, (x, y) => paint[grid[y]?.[x] ?? '.'], `claude:${small}`)
 }
 
 const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
@@ -852,7 +888,7 @@ const drawCat = (f: Face, v: Variant, small: boolean): Cell[][] => {
   const sx = small ? 0 : mx0
   const sy = my0
   const paint = spritePaint(f, v, look)
-  return toCells(W2, H2, (x, y) => paint[grid[y - sy]?.[x - sx] ?? '.'])
+  return toCells(W2, H2, (x, y) => paint[grid[y - sy]?.[x - sx] ?? '.'], `${v.name}:${small}`)
 }
 
 // outline: pad one pixel all round, then every empty pixel touching the sprite becomes O
