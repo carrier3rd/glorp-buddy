@@ -15,10 +15,12 @@ Every buddy is drawn with sextant characters (🬀-🬻), which split a characte
 
 ## Mogo
 
-The default look is a chibi Mogo, the living planet, kept plain: a grey planet, a solid green band round his middle and the lantern on a white disc, nothing else. He has no face, so he emotes by how he turns, and while he's out every line is in his own voice (third person, planetary).
+The default look is a chibi Mogo, the living planet: pale poles, a green band round his middle and the lantern emblem on a white disc, turning slowly on his axis. He has no face, so he emotes with the planet itself, and while he's out every line is in his own voice (third person, planetary).
 
-- Idle: turns, then pauses with the lantern toward you. Thinking and sad: turns slowly. Coding and happy: spins fast
-- Asleep and petted: stays still, lantern toward you. Shocked: shakes
+- Idle: turns, then pauses with the emblem toward you while it charges, pulsing green; every other turn a ship flies past
+- Thinking: turns slowly, emblem pulsing, clouds swirling. Reading: a scan line sweeps down him. Coding: fast spin, rippling band
+- Tests: the emblem flickers amber and green. Happy: fast spin, lime emblem and sparkles. Sad: faded colours, a storm cloud rains on him
+- Shocked: shakes, emblem flashing red. Asleep: night side, aurora and stars. Petted: the emblem turns into a heart and hearts float up
 
 ## Claude
 
