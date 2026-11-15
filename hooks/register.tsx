@@ -470,13 +470,9 @@ const toCells = (W: number, H: number, at: (x: number, y: number) => string | un
 }
 
 // ------------------------------------------------------------------ Mogo
-// The living planet: pale poles, a wide green band round his middle, and on it the white disc bearing the
-// lantern emblem (bar, ring, bar). His surface is a map wrapped round a sphere that turns, with his left
-// edge in shadow like the comics draw him. He has no face, so he emotes with the planet itself: how fast
-// he turns, the emblem's light, and weather, sparkles and the like in the space around him.
-// Planet: S pole, B band, X disc, Y emblem, K cloud (lowercase: the same in shadow).
-// Around and over him: Q halo / scan light, Z sparkle, F star, P heart, R rain, C storm cloud,
-// A aurora (a, its other shade), U ship, V ship's trail.
+// The living planet, kept plain: a grey planet, a solid green band round his middle, and on it the white disc bearing
+// the lantern (bar, ring, bar), nothing else. He has no face, so he emotes by how he turns (slow, fast, still facing
+// you) and shakes when shocked. S planet, B band, X disc, Y lantern.
 // Drawing straight onto the sextant grid: a look made by code (Mogo, Claude) samples its shapes once per sextant pixel
 // (columns 0.5 wide, rows 0.667 tall, so a square-pixel design's y is scaled by 4/3) and goes to toSextants with no
 // squeeze or alignment, so it knows exactly where each character's 2x3 block is. Its extras then go through cleanPut,
@@ -503,21 +499,9 @@ const PLANET = {
   big: {
     n: 22,
     band: 5.4, // half the band's height, in pixels
-    tilt: 1, // the band rises and falls this much round the planet
-    margin: [3, 2] as [number, number], // room around him for weather, sparkles, hearts and the ship: [x, y] pixels
-    // drawn in sextant pixels to sit exactly in the band's three character rows, four characters wide: the white
-    // disc's corners are band (.), and no character mixes band, disc and emblem
-    heart: [
-      '.XXXXXX.',
-      'XXXXXXXX',
-      'XXYXXYXX',
-      'XYYYYYYX',
-      'XYYYYYYX',
-      'XXYYYYXX',
-      'XXXYYXXX',
-      'XXXXXXXX',
-      '.XXXXXX.',
-    ],
+    margin: [3, 2] as [number, number], // [x, y] pixels round him
+    // the lantern on its white disc, drawn in sextant pixels to sit exactly in the band's three character rows, four
+    // characters wide: the disc's corners are band (.), and no character mixes band, disc and lantern
     emblem: [
       '.XXXXXX.',
       'XXYYYYXX',
@@ -529,13 +513,12 @@ const PLANET = {
       'XXYYYYXX',
       '.XXXXXX.',
     ],
-    clouds: [[5, 1], [6, 1], [30, 2], [31, 2], [50, 19], [51, 19], [12, 18], [40, 20]] as [number, number][],
   },
 }
 // a fixed pseudo-random number in [0, 1) for (i, j): sparkles and stars land in the same places each time
 const hash01 = (i: number, j: number) => (((Math.imul(i + 1, 73856093) ^ Math.imul(j + 1, 19349663)) >>> 0) % 1000) / 1000
 
-const IDLE_HOLD = 8 // idle: after each turn he stops for 4s, emblem toward you, and charges it
+const IDLE_HOLD = 8 // idle: after each turn he stops for 4s, lantern toward you
 
 const drawMogo = (f: Face): Cell[][] => {
   const m = PLANET.big
@@ -548,7 +531,7 @@ const drawMogo = (f: Face): Cell[][] => {
   const [mx, my] = m.margin
   const W = N + 2 * mx
   const H = N + 2 * my
-  const art = mood === 'love' ? m.heart : m.emblem
+  const art = m.emblem
   const TAU = 2 * Math.PI
 
   // how he turns. A new mood can start him from a new angle; moods change on events, so that reads as a reaction.
@@ -560,9 +543,8 @@ const drawMogo = (f: Face): Cell[][] => {
     : mood === 'sad' ? Math.floor(fr / 3) % L
     : mood === 'sleep' || mood === 'love' ? 0 // still, facing you
     : fr % L
-  const charging = mood === 'idle' && idleTurn >= L
 
-  // drawn on the sextant grid (see cleanPut): Hd rows of 0.667-wide pixels; square row Y = (y + 0.5) * sy2 - 0.5
+  // drawn on the sextant grid: Hd rows of 0.667-wide pixels; square row Y = (y + 0.5) * sy2 - 0.5
   const Hd = 3 * Math.round((H * 0.75) / 3)
   const sy2 = H / Hd
   const sq = (y: number) => (y + 0.5) * sy2 - 0.5
@@ -577,32 +559,14 @@ const drawMogo = (f: Face): Cell[][] => {
   const each = (fn: (x0: number, y0: number) => void) => {
     for (let y0 = 0; y0 < Hd; y0 += 3) for (let x0 = 0; x0 < W; x0 += 2) fn(x0, y0)
   }
-  const recolor = (x0: number, y0: number, map: (ch: string) => string) => {
-    for (let j = 0; j < 3; j++)
-      for (let i = 0; i < 2; i++) {
-        const ch = grid[y0 + j]?.[x0 + i]
-        if (ch !== undefined && ch !== '.') grid[y0 + j]![x0 + i] = map(ch)
-      }
-  }
 
-  // the planet: pale poles, the band in whole character rows (rippling a character at a time while coding)
+  // the planet: grey, with the band in whole character rows
   each((x0, y0) => {
-    const ripple = mood === 'code' ? Math.round(Math.sin(x0 * 0.8 + fr)) * 1.4 : 0
-    const band = Math.abs(sq(y0 + 1) - pr) <= m.band + ripple
+    const band = Math.abs(sq(y0 + 1) - pr) <= m.band
     for (let j = 0; j < 3; j++) for (let i = 0; i < 2; i++) if (on(x0 + i, y0 + j)) grid[y0 + j]![x0 + i] = band ? 'B' : 'S'
   })
-  // clouds drift on the poles with his turning: a character-wide puff, only in characters wholly on the planet
   const lonX = (col: number) => pc + R * Math.sin(((col - spin) / L) * TAU) // where longitude col shows on screen
   const facing = (col: number) => Math.cos(((col - spin) / L) * TAU) > 0.2
-  for (const [col0, row] of m.clouds) {
-    const col = mood === 'think' ? (col0 + fr) % L : col0
-    if (!facing(col)) continue
-    const x0 = 2 * Math.floor(lonX(col) / 2)
-    const y0 = 3 * Math.floor((row * (Hd / H)) / 3)
-    if (!cellOn(x0, y0) || grid[y0 + 1]?.[x0] !== 'S' || grid[y0 + 1]?.[x0 + 1] !== 'S') continue
-    grid[y0 + 1]![x0] = 'K'
-    grid[y0 + 1]![x0 + 1] = 'K'
-  }
   // the emblem faces you at longitude 0: placed on even columns over the band; characters on the limb stay band
   if (facing(0)) {
     const ex = 2 * Math.round((lonX(0) - art[0]!.length / 2) / 2)
@@ -617,54 +581,6 @@ const drawMogo = (f: Face): Cell[][] => {
           }
       }
   }
-  // light from the front right leaves his left edge in shadow, a character at a time; asleep he is all night side
-  each((x0, y0) => {
-    const nx = (x0 + 1 - pc) / R
-    const ny = (sq(y0 + 1) - pr) / R
-    const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny))
-    if (mood === 'sleep' || 0.45 * nx + 0.89 * nz < 0.05) recolor(x0, y0, ch => ch.toLowerCase())
-  })
-
-  // what happens on and around him: every extra pixel goes through cleanPut, which keeps each character to two colours
-  const dot = (x: number, y: number, ch: string) => cleanPut(grid, x, y / sy2, ch)
-  if (charging || mood === 'happy')
-    // the power ring's glow: a flickering halo round his edge
-    for (let a = 0; a < 48; a++) {
-      if (charging && (a + fr) % 2) continue
-      const th = (a / 48) * TAU
-      dot(pc + (R + 0.6) * Math.cos(th), pr + (R + 0.6) * Math.sin(th), 'Q')
-    }
-  if (mood === 'idle' && !charging && Math.floor(fr / (L + IDLE_HOLD)) % 2 === 1) {
-    // every other turn, a ship flies past above him, trailing fire
-    const sx = 2 * Math.round(((idleTurn * 1.5) % (W + 6) - 3) / 2)
-    dot(sx, 0, 'U')
-    dot(sx - 1, 0, 'V')
-    dot(sx - 2, 0, 'V')
-  }
-  if (mood === 'read') {
-    // a scan sweeps down him a character row at a time, lighting poles and band
-    const y0 = 3 * (fr % (Hd / 3))
-    for (let x0 = 0; x0 < W; x0 += 2) recolor(x0, y0, ch => (ch === 'S' ? 'J' : ch === 'B' ? 'I' : ch))
-  }
-  if (mood === 'happy') for (let i = 0; i < 4; i++) dot(Math.floor(hash01(i, fr) * W), Math.floor(hash01(fr, i) * H), 'Z')
-  if (mood === 'sleep') {
-    // stars twinkle round him; an aurora shimmers over his top pole, character by character
-    for (let i = 0; i < 6; i++) if ((fr + i) % 3) dot(Math.floor(hash01(i, 7) * W), Math.floor(hash01(7, i) * H), 'F')
-    for (let x0 = 0; x0 < W; x0 += 2) recolor(x0, 3, ch => (ch === 's' ? ((x0 / 2 + fr) % 3 ? 'A' : 'a') : ch))
-  }
-  if (mood === 'sad') {
-    // a storm cloud hangs over him and rains
-    const cw = Math.round(N * 0.6)
-    const cx0 = Math.round(pc - cw / 2)
-    for (let x = cx0; x < cx0 + cw; x++) {
-      dot(x, my - 1, 'C')
-      dot(x, my, 'C')
-    }
-    for (let i = 0; i < 5; i++) dot(cx0 + 1 + Math.floor(hash01(i, 3) * (cw - 2)), my + 2 + ((fr + i * 3) % (N - 2)), 'R')
-  }
-  if (mood === 'love')
-    // little hearts float up beside him
-    for (let i = 0; i < 4; i++) dot(i % 2 ? W - 1 - (i >> 1) : i >> 1, H - 1 - ((fr + i * 5) % H), 'P')
   // shocked, he shakes a whole character left and right
   if (mood === 'shock') {
     const d = fr % 2 ? 2 : -2
@@ -674,33 +590,7 @@ const drawMogo = (f: Face): Cell[][] => {
     }
   }
 
-  // the emblem's light by mood
-  const emblem =
-    charging ? (fr % 2 ? '#7dff9a' : '#28a055')
-    : mood === 'think' ? (fr % 4 < 2 ? '#28a055' : '#5fd17f')
-    : mood === 'test' ? (fr % 2 ? '#e0b030' : '#28a055')
-    : mood === 'happy' ? '#9dff5a'
-    : mood === 'love' ? '#ff5c9a'
-    : mood === 'shock' ? (fr % 2 ? '#ff4d6d' : '#ffffff')
-    : mood === 'sad' ? '#5b8a6a'
-    : '#28a055'
-  const sad = mood === 'sad'
-  const paint: Record<string, string> = {
-    S: sad ? '#b9bfb8' : '#d7e1d2', s: '#7d8a7f',
-    B: sad ? '#4f8a63' : '#28a055', b: '#1d7340',
-    X: '#f2f5ee', x: '#a3aba2',
-    Y: emblem, y: mood === 'love' ? '#c2477a' : '#1d7340',
-    K: '#ffffff', k: '#8a90a0',
-    Q: '#9dffb5',
-    Z: fr % 2 ? '#fff6a8' : '#ffffff',
-    F: '#c8d0e0',
-    P: '#ff7aa8',
-    R: '#6fb6ff',
-    C: '#6b7280',
-    A: '#5fffc0', a: '#3fd0ff',
-    U: '#e8f0ff', V: '#ff9f1c',
-    J: '#f4fff0', I: '#5fd17f', // the read scan, over pole and band
-  }
+  const paint: Record<string, string> = { S: '#d7e1d2', B: '#28a055', X: '#f2f5ee', Y: '#28a055' }
   return gridCells(W, Hd, paint, grid)
 }
 
