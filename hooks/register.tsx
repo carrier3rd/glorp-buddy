@@ -27,9 +27,91 @@ type Variant = {
   skin?: Partial<Record<Mood, string>>
   blink?: [number, number, string][] // art with its own face: these pixels change colour to shut the eyes
   pose?: (sprite: string[][], f: Face) => void // draws extras for a mood (keyboard, glasses, nightcap) onto the art
+  hops?: Partial<Record<Mood, number[]>> // square-pixel art: its own breath pattern per mood (it hops a character row)
   // drawn straight in sextant pixels (2x3 a character): body rows, and where its eyes (two characters each), nose
   // (two pixels) and mouth (two characters) go; GRID_EYES and GRID_MOUTHS give their shapes
   grid?: { body: string[]; eyes: [number, number][]; nose: [number, number][]; mouth: [number, number] }
+}
+// dggL's expressions (0.14.0): the art's eyes and smile are wiped and redrawn per mood from LOOKS (eyes cycle with
+// the frame, so he glances about, looks up to think, down to type). Eyes sit in character row 15-17, the mouth in
+// 17 and 19-21 (18 is squeezed out); every shape keeps each 2x3 character to two colours (face and black, or face and
+// blush, or face and heart), which `node measure.mjs dggL` checks over every mood and frame.
+const DGGL_EYES: Record<string, [number, number, string][]> = {
+  // [x, y, letter] in source pixels; the art's own eyes are left 8-9 x 15-16 and right 19-20 x 16-17
+  idle: [[8, 15, 'G'], [9, 15, 'G'], [8, 16, 'G'], [9, 16, 'G'], [19, 16, 'G'], [20, 16, 'G'], [19, 17, 'G'], [20, 17, 'G']],
+  // looking left the left eye moves into the blush's character, so the blush grows up beside it (two colours)
+  left: [[7, 15, 'G'], [8, 15, 'G'], [7, 16, 'G'], [8, 16, 'G'], [6, 15, 'B'], [6, 16, 'B'],
+    [18, 16, 'G'], [19, 16, 'G'], [18, 17, 'G'], [19, 17, 'G']],
+  right: [[9, 15, 'G'], [10, 15, 'G'], [9, 16, 'G'], [10, 16, 'G'], [20, 16, 'G'], [21, 16, 'G'], [20, 17, 'G'], [21, 17, 'G']],
+  up: [[8, 15, 'G'], [9, 15, 'G'], [8, 16, 'G'], [9, 16, 'G'], [19, 15, 'G'], [20, 15, 'G'], [19, 16, 'G'], [20, 16, 'G']],
+  down: [[8, 16, 'G'], [9, 16, 'G'], [8, 17, 'G'], [9, 17, 'G'], [19, 16, 'G'], [20, 16, 'G'], [19, 17, 'G'], [20, 17, 'G']],
+  shut: [[8, 16, 'G'], [9, 16, 'G'], [19, 17, 'G'], [20, 17, 'G']],
+  // ^ ^
+  happy: [[8, 16, 'G'], [9, 15, 'G'], [10, 16, 'G'], [19, 17, 'G'], [20, 16, 'G'], [21, 17, 'G']],
+  // low and tilted, inner corners up
+  sad: [[8, 16, 'G'], [9, 16, 'G'], [9, 15, 'G'], [19, 17, 'G'], [20, 17, 'G'], [19, 16, 'G']],
+  // big round eyes, a whole character each, with a glint
+  wide: [[8, 15, 'W'], [9, 15, 'G'], [8, 16, 'G'], [9, 16, 'G'], [8, 17, 'G'], [9, 17, 'G'],
+    [20, 15, 'W'], [21, 15, 'G'], [20, 16, 'G'], [21, 16, 'G'], [20, 17, 'G'], [21, 17, 'G']],
+  // little hearts, the same red as the one he holds (they flash pink together when petted)
+  heart: [[8, 15, 'H'], [11, 15, 'H'], [8, 16, 'H'], [9, 16, 'H'], [10, 16, 'H'], [11, 16, 'H'], [9, 17, 'H'], [10, 17, 'H'],
+    [18, 15, 'H'], [21, 15, 'H'], [18, 16, 'H'], [19, 16, 'H'], [20, 16, 'H'], [21, 16, 'H'], [19, 17, 'H'], [20, 17, 'H']],
+}
+const span = (y: number, x0: number, x1: number): [number, number, string][] =>
+  Array.from({ length: x1 - x0 + 1 }, (_, i) => [x0 + i, y, 'G'])
+const DGGL_MOUTHS: Record<string, [number, number, string][]> = {
+  // the art's own smile
+  cat: [[11, 17, 'G'], [12, 17, 'G'], [16, 17, 'G'], [17, 17, 'G'], ...span(19, 12, 16)],
+  // open-mouthed, kept off row 21 so it doesn't run into the black under his chin
+  grin: [[11, 17, 'G'], [17, 17, 'G'], ...span(19, 11, 17), ...span(20, 12, 16)],
+  frown: [...span(17, 13, 15), [12, 19, 'G'], [16, 19, 'G'], [11, 20, 'G'], [17, 20, 'G']],
+  o: [...span(17, 13, 15), [12, 19, 'G'], [16, 19, 'G'], ...span(20, 13, 15)],
+  flat: span(19, 12, 16),
+  // the grin without its corners, which would share a character with the heart eyes
+  beam: [...span(19, 11, 17), ...span(20, 12, 16)],
+  // half a mouth to the side: thinking it over
+  hmm: span(19, 14, 17),
+  // talking: the smile opens and shuts
+  open: [[11, 17, 'G'], [16, 17, 'G'], [17, 17, 'G'], [12, 17, 'G'], ...span(19, 12, 16), ...span(20, 13, 15)],
+}
+const DGGL_MOUTH_OF: Partial<Record<Mood, string[]>> = {
+  idle: ['cat', 'cat', 'cat', 'cat', 'cat', 'cat', 'cat', 'open', 'cat', 'cat', 'cat', 'cat', 'cat', 'cat', 'open', 'cat'],
+  think: ['hmm', 'hmm', 'hmm', 'flat'],
+  read: ['flat'],
+  code: ['cat', 'flat'],
+  test: ['flat', 'flat', 'hmm', 'flat'],
+  happy: ['grin', 'grin', 'open', 'grin'],
+  sad: ['frown'],
+  shock: ['o'],
+  love: ['beam'],
+}
+const dgglFace = (s: string[][], f: Face, put: (x: number, y: number, c: string) => void,
+  _row: (y: number, x0: number, x1: number, c: string) => void) => {
+  // wipe the art's eyes and smile
+  for (let y = 15; y <= 21; y++) for (let x = 7; x <= 21; x++) if (s[y]?.[x] === 'G') put(x, y, 'F')
+  const look = LOOKS[f.mood]
+  const blinking = f.blink && f.mood !== 'happy' && f.mood !== 'love'
+  const eyes = blinking ? 'shut' : (look.eyes[f.frame % look.eyes.length] ?? 'idle')
+  const mouths = DGGL_MOUTH_OF[f.mood] ?? ['cat']
+  for (const [x, y, c] of DGGL_EYES[eyes] ?? DGGL_EYES.idle!) put(x, y, c)
+  for (const [x, y, c] of DGGL_MOUTHS[mouths[f.frame % mouths.length]!] ?? DGGL_MOUTHS.cat!) put(x, y, c)
+  // sad: a tear rolls down below the left eye, in a character of its own
+  if (f.mood === 'sad') {
+    const t = f.frame % 4
+    if (t < 3) put(8, 19 + t, 'W')
+  }
+}
+// the heart he holds beats: on a beat its lobes and sides go dark, a smaller heart (all heart and outline, so it never
+// bleeds); calm once every 4s, twice as fast when happy, every other frame when in love
+const dgglBeat = (s: string[][], f: Face) => {
+  const beat =
+    f.mood === 'love' ? f.frame % 2 === 0 :
+    f.mood === 'happy' ? f.frame % 4 === 0 :
+    f.mood === 'shock' ? f.frame % 2 === 0 :
+    f.mood === 'idle' || f.mood === 'think' || f.mood === 'test' ? f.frame % 8 === 0 : false
+  if (!beat) return
+  for (let x = 11; x <= 16; x++) if (s[24]?.[x] === 'H') s[24]![x] = 'G'
+  for (const x of [11, 16]) if (s[25]?.[x] === 'H') s[25]![x] = 'G'
 }
 // dggL's poses, drawn over the r/place art (30x32; eyes at 8-9,15-16 and 19-20,16-17, smile rows 17-19,
 // hands and heart rows 21-31): typing while coding, glasses while reading, a nightcap while asleep
@@ -43,6 +125,8 @@ const dgglPose = (s: string[][], f: Face) => {
   // In sextants dggL is shifted down one row, so source rows 15-17, 23-25 and 27-29 each fill exactly one row of
   // characters, and characters start on even columns. The poses keep to those blocks so no character gets a third
   // colour (rows 14, 18, 22, 26 and 30 are the ones the 3-in-4 squeeze drops).
+  if (f.mood !== 'sleep') dgglFace(s, f, put, row)
+  dgglBeat(s, f)
   if (f.mood === 'code') {
     // put the heart away (its black outline is the hands holding it): chin first, then jacket
     s.forEach((line, y) =>
@@ -294,6 +378,8 @@ const VARIANTS: Variant[] = [
     // that character stays two colours)
     blink: [[8, 15, 'F'], [9, 15, 'F'], [19, 16, 'F'], [20, 16, 'F']],
     pose: dgglPose,
+    // bouncy when happy or in love, a startled jump when shocked
+    hops: { happy: [0, 1, 0, 1, 0, 0, 0, 0], love: [0, 1, 0, 0], shock: [0, 1] },
     // K keyboard, Q keys, A the key being pressed, N nightcap
     paint: {
       D: '#2450a4', E: '#3690ea', F: '#51e9f4', G: '#000000', B: '#ff99aa', W: '#ffffff', H: '#ff4500',
@@ -866,8 +952,9 @@ const drawCat = (f: Face, v: Variant): Cell[][] => {
   // it can't breathe a pixel (that would knock it off the grid), so it bops: four spare source rows (one character
   // row after the 3-in-4 squeeze), above it at rest and below it on the beat, so it hops up a character and back
   const spare = Array.from({ length: 4 }, () => Array<string>(W).fill('.'))
-  const n = look.breath.length
-  const hop = !!look.breath[f.frame % n] && !look.breath[(f.frame + n - 1) % n]
+  const breath = v.hops?.[f.mood] ?? look.breath
+  const n = breath.length
+  const hop = !!breath[f.frame % n] && !breath[(f.frame + n - 1) % n]
   const grid = hop ? [...sprite, ...spare] : [...spare, ...sprite]
   const paint = spritePaint(f, v, look)
   return toCells(W, grid.length, (x, y) => paint[grid[y]?.[x] ?? '.'], v.name)
