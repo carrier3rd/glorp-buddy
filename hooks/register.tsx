@@ -71,47 +71,79 @@ const DGGL_MOUTHS: Record<string, [number, number, string][]> = {
   beam: [...span(19, 11, 17), ...span(20, 12, 16)],
   // half a mouth to the side: thinking it over
   hmm: span(19, 14, 17),
+  // a flat mouth opening to talk, kept below row 17 (which the reading glasses' bridge shares)
+  chat: [...span(19, 12, 16), ...span(20, 13, 15)],
   // talking: the smile opens and shuts
   open: [[11, 17, 'G'], [16, 17, 'G'], [17, 17, 'G'], [12, 17, 'G'], ...span(19, 12, 16), ...span(20, 13, 15)],
 }
 const DGGL_MOUTH_OF: Partial<Record<Mood, string[]>> = {
-  idle: ['cat', 'cat', 'cat', 'cat', 'cat', 'cat', 'cat', 'open', 'cat', 'cat', 'cat', 'cat', 'cat', 'cat', 'open', 'cat'],
+  idle: ['cat'],
   think: ['hmm', 'hmm', 'hmm', 'flat'],
   read: ['flat'],
   code: ['cat', 'flat'],
   test: ['flat', 'flat', 'hmm', 'flat'],
-  happy: ['grin', 'grin', 'open', 'grin'],
+  happy: ['grin'],
   sad: ['frown'],
   shock: ['o'],
   love: ['beam'],
 }
+// while his line types out he talks: each mouth flaps to another every 250ms
+const DGGL_TALK: Record<string, string> = {
+  cat: 'open', open: 'cat', grin: 'open', beam: 'chat', flat: 'chat', chat: 'flat', hmm: 'flat', frown: 'flat', o: 'flat',
+}
+// the in-between frames as a mood begins, 250ms each (he takes it in before the face settles)
+const DGGL_ENTRY: Partial<Record<Mood, [string, string][]>> = {
+  happy: [['idle', 'open'], ['shut', 'grin']],
+  shock: [['shut', 'flat'], ['wide', 'flat']],
+  sad: [['down', 'flat'], ['shut', 'frown']],
+  love: [['happy', 'grin'], ['shut', 'beam']],
+  think: [['right', 'flat'], ['up', 'flat']],
+  idle: [['shut', 'cat']],
+}
+// dggL's clock: 250ms steps (frame and its half)
+const dgglTime = (f: Face) => 2 * f.frame + (f.sub ?? 0)
 const dgglFace = (s: string[][], f: Face, put: (x: number, y: number, c: string) => void,
   _row: (y: number, x0: number, x1: number, c: string) => void) => {
   // wipe the art's eyes and smile
   for (let y = 15; y <= 21; y++) for (let x = 7; x <= 21; x++) if (s[y]?.[x] === 'G') put(x, y, 'F')
+  const t = dgglTime(f)
   const look = LOOKS[f.mood]
-  const blinking = f.blink && f.mood !== 'happy' && f.mood !== 'love'
-  const eyes = blinking ? 'shut' : (look.eyes[f.frame % look.eyes.length] ?? 'idle')
+  // a blink is a quick one, the first quarter second of the frame
+  const blinking = f.blink && (f.sub ?? 0) === 0 && f.mood !== 'happy' && f.mood !== 'love'
+  let eyes = blinking ? 'shut' : (look.eyes[f.frame % look.eyes.length] ?? 'idle')
   const mouths = DGGL_MOUTH_OF[f.mood] ?? ['cat']
+  let mouth = mouths[f.frame % mouths.length]!
+  const since = f.at === undefined ? 99 : t - 2 * f.at
+  const entry = DGGL_ENTRY[f.mood]?.[since]
+  if (entry && since >= 0) [eyes, mouth] = entry
+  else if (f.shown < f.line.length && Math.floor(f.shown / 4) % 2 === 1) mouth = DGGL_TALK[mouth] ?? mouth
   for (const [x, y, c] of DGGL_EYES[eyes] ?? DGGL_EYES.idle!) put(x, y, c)
-  for (const [x, y, c] of DGGL_MOUTHS[mouths[f.frame % mouths.length]!] ?? DGGL_MOUTHS.cat!) put(x, y, c)
-  // sad: a tear rolls down below the left eye, in a character of its own
+  for (const [x, y, c] of DGGL_MOUTHS[mouth] ?? DGGL_MOUTHS.cat!) put(x, y, c)
+  // sad: a tear rolls down below the left eye in a character of its own, a pixel every 250ms, onto his jacket
   if (f.mood === 'sad') {
-    const t = f.frame % 4
-    if (t < 3) put(8, 19 + t, 'W')
+    const y = [19, 20, 21, 23][t % 8]
+    if (y !== undefined) put(8, y, 'W')
   }
 }
-// the heart he holds beats: on a beat its lobes and sides go dark, a smaller heart (all heart and outline, so it never
-// bleeds); calm once every 4s, twice as fast when happy, every other frame when in love
+// the heart he holds beats, a stage every 250ms: 0 as drawn, 3 swelling (its lobes push up into the outline), 4
+// swelling and glowing brighter. (A shrinking heart reads as a Y at this size, so it only grows.) Only heart and
+// outline pixels change, so it never bleeds. A lub-dub every 4s at rest, every 2s when happy, a pounding heart in
+// love, racing when shocked, slow when sad.
+const DGGL_BEAT: Partial<Record<Mood, number[]>> = {
+  idle: [3, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  think: [3, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  test: [3, 0, 4, 0, 0, 0, 0, 0],
+  happy: [3, 0, 4, 0, 0, 0, 0, 0],
+  love: [0, 4, 0, 3],
+  shock: [3, 0],
+  sad: [3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+}
 const dgglBeat = (s: string[][], f: Face) => {
-  const beat =
-    f.mood === 'love' ? f.frame % 2 === 0 :
-    f.mood === 'happy' ? f.frame % 4 === 0 :
-    f.mood === 'shock' ? f.frame % 2 === 0 :
-    f.mood === 'idle' || f.mood === 'think' || f.mood === 'test' ? f.frame % 8 === 0 : false
-  if (!beat) return
-  for (let x = 11; x <= 16; x++) if (s[24]?.[x] === 'H') s[24]![x] = 'G'
-  for (const x of [11, 16]) if (s[25]?.[x] === 'H') s[25]![x] = 'G'
+  const seq = DGGL_BEAT[f.mood]
+  const stage = seq ? seq[dgglTime(f) % seq.length]! : 0
+  if (stage < 3) return
+  for (const x of [11, 12, 15, 16]) if (s[23]?.[x] === 'G') s[23]![x] = 'H'
+  if (stage === 4) for (let y = 23; y <= 29; y++) for (let x = 10; x <= 17; x++) if (s[y]?.[x] === 'H') s[y]![x] = 'J'
 }
 // dggL's poses, drawn over the r/place art (30x32; eyes at 8-9,15-16 and 19-20,16-17, smile rows 17-19,
 // hands and heart rows 21-31): typing while coding, glasses while reading, a nightcap while asleep
@@ -139,9 +171,9 @@ const dgglPose = (s: string[][], f: Face) => {
     // rows of keys: keys on even columns of rows 24, 27 and 29, dark between; rows 22, 26 and 30 are squeezed out
     for (let y = 22; y <= 31; y++) row(y, 4, 25, 'K')
     for (const y of [24, 27, 29]) for (let x = 4; x <= 24; x += 2) put(x, y, 'Q')
-    put(6 + 2 * ((f.frame * 3) % 10), 24, 'A')
-    // hands rest on the top row of keys, two columns wide; one presses down a pixel each beat, the other lifts
-    const left = f.frame % 2 === 0
+    put(6 + 2 * ((dgglTime(f) * 3) % 10), 24, 'A')
+    // hands rest on the top row of keys, two columns wide; one presses down a pixel every 250ms, the other lifts
+    const left = dgglTime(f) % 2 === 0
     for (const [x0, down] of [[8, left], [18, !left]] as const) {
       const y = down ? 24 : 23
       row(y, x0, x0 + 3, 'F'), row(y + 1, x0, x0 + 3, 'F')
@@ -161,6 +193,9 @@ const dgglPose = (s: string[][], f: Face) => {
     for (const y of [3, 4, 5]) row(y, 8, 23, 'N')
     for (let y = 17; y <= 19; y++) for (let x = 11; x <= 17; x++) if (s[y]?.[x] === 'G') put(x, y, 'F')
     row(17, 14, 15, 'G')
+    // a snore every 3s: the mouth opens wider for three quarter-seconds
+    const t = dgglTime(f) % 12
+    if (t >= 6 && t <= 8) row(17, 13, 16, 'G')
   }
 }
 
@@ -380,10 +415,10 @@ const VARIANTS: Variant[] = [
     pose: dgglPose,
     // bouncy when happy or in love, a startled jump when shocked
     hops: { happy: [0, 1, 0, 1, 0, 0, 0, 0], love: [0, 1, 0, 0], shock: [0, 1] },
-    // K keyboard, Q keys, A the key being pressed, N nightcap
+    // K keyboard, Q keys, A the key being pressed, N nightcap, J the heart glowing on a beat
     paint: {
       D: '#2450a4', E: '#3690ea', F: '#51e9f4', G: '#000000', B: '#ff99aa', W: '#ffffff', H: '#ff4500',
-      K: '#2b2f3a', Q: '#c9ced8', A: '#ffd635', N: '#6a5cff',
+      K: '#2b2f3a', Q: '#c9ced8', A: '#ffd635', N: '#6a5cff', J: '#ff8f4d',
     },
   },
 ]
@@ -1137,7 +1172,7 @@ const belly = (fedAt: number, now: number) =>
 
 async function say($: EngineInterface, mood: Mood, line: string) {
   const now = await $.clock.now()
-  await update($, face, f => ({ ...f, mood, line, blink: false, since: now, shown: 0 }))
+  await update($, face, f => ({ ...f, mood, line, blink: false, since: now, shown: 0, at: mood !== f.mood ? f.frame : f.at }))
 }
 
 async function gainXp($: EngineInterface, n: number) {
@@ -1153,12 +1188,16 @@ async function tick($: EngineInterface, n: number) {
   const now = await $.clock.now()
   const isTyping = f.shown < f.line.length
   const isFrame = n % 4 === 0
-  if (!isTyping && !isFrame) return
+  // dggL animates every 250ms: halfway through each frame it moves on to the frame's second half
+  const isHalf = n % 4 === 2 && VARIANTS[(await read($, variant)) % VARIANTS.length]?.name === 'dggL'
+  if (isHalf && !isTyping) return void (await update($, face, g => ({ ...g, sub: 1 })))
+  if (!isTyping && !isFrame && !isHalf) return
 
   let next: Face = isTyping ? { ...f, shown: Math.min(f.line.length, f.shown + 2) } : f
+  if (isHalf) next = { ...next, sub: 1 }
   if (isFrame) {
     // the counter wraps after ~5 days, so Mogo's spin never jumps in a normal session
-    next = { ...next, frame: (f.frame + 1) % 960_000, blink: !f.blink && Math.random() < 0.15 }
+    next = { ...next, frame: (f.frame + 1) % 960_000, sub: 0, blink: !f.blink && Math.random() < 0.15 }
     if (f.mood !== 'sleep' && now - f.since > 10 * 60_000) {
       next = { ...next, mood: 'sleep', line: pick((await lines($)).sleep), shown: 0, blink: false }
     }
