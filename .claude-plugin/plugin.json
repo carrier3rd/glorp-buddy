@@ -1,1 +1,1 @@
-{ "name": "glorp", "version": "0.14.0", "description": "A lil green alien cat above the prompt that reacts to what you're doing, tamagotchi style", "types": "./types/index.d.ts" }
+{ "name": "glorp", "version": "0.15.0", "description": "A lil green alien cat above the prompt that reacts to what you're doing, tamagotchi style", "types": "./types/index.d.ts" }
