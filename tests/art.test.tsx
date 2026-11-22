@@ -6,7 +6,9 @@ const BAND = {
   props: { hasSurvey: false, isCollapsed: false, isWorking: false, bodyColumns: 80 },
 } as const
 
-test('apps get Mogo as an SVG, the terminal keeps the sextants', async ($, on) => {
+const SEXTANT = /[\u{1FB00}-\u{1FB3B}]/u
+
+test('apps get the art in half blocks, the terminal keeps the sextants', async ($, on) => {
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   // looks already introduced, so the default buddy (Mogo) shows
   on('store.get', (_, e) => ({ value: /Intro$/.test(e.key) ? true : undefined }))
@@ -16,16 +18,17 @@ test('apps get Mogo as an SVG, the terminal keeps the sextants', async ($, on) =
   on('clock.after', () => ({ value: undefined }))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
-  const desk = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const svg = await desk.find({ type: 'Svg' })
-  expect(svg).toBeDefined()
-  const source = String((svg?.props as { source?: string } | undefined)?.source ?? '')
-  expect(source.startsWith('<svg')).toBe(true)
-  expect(source.includes('<rect')).toBe(true)
-  console.log('SVG_SOURCE ' + source)
-  await desk.unmount()
+  for (const surface of ['desktop', 'vscode', 'mobile'] as const) {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    const texts = await ui.findAll({ type: 'Text' })
+    const all = texts.map(t => t.text ?? '').join('\n')
+    expect(SEXTANT.test(all)).toBe(false)
+    expect(all.includes('▀')).toBe(true)
+    await ui.unmount()
+  }
 
   const term = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  expect(await term.find({ type: 'Svg' })).toBeUndefined()
+  const termText = (await term.findAll({ type: 'Text' })).map(t => t.text ?? '').join('\n')
+  expect(SEXTANT.test(termText)).toBe(true)
   await term.unmount()
 })

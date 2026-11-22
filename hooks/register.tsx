@@ -542,10 +542,12 @@ const toSextants = (W: number, H: number, at: (x: number, y: number) => string |
   return rows
 }
 
-// ------------------------------------------------------------------ svg
+// ------------------------------------------------------------------ half blocks
 // The desktop, editor and mobile apps draw text in their own fonts, and most of those (Windows' above all) have no
-// sextants, so the art turned into tofu boxes there. On those surfaces the same cells are drawn as an SVG instead:
-// each character is turned back into its 2x3 pixels, and runs of one colour in a pixel row become one rect.
+// sextants, so the art turned into tofu boxes there (an SVG instead drew nothing in the band). On those surfaces the
+// same cells are turned back into their 2x3 pixels and redrawn with the upper half block (U+2580), which every font
+// has: a character shows the pixel above in its colour and the one below in its background, so the art comes out
+// twice as wide and half again as tall, in the same colours.
 const bitsOf = (ch: string) => {
   if (ch === ' ') return 0
   if (ch === '█') return 63
@@ -554,37 +556,32 @@ const bitsOf = (ch: string) => {
   const n = (ch.codePointAt(0) ?? 0) - 0x1fb00 + 1
   return n + (n >= 21 ? 1 : 0) + (n >= 41 ? 1 : 0)
 }
-const CELL_W = 8 // css pixels a character takes, about a monospace cell
-const CELL_H = 16
-const artSvg = (art: Cell[][]) => {
-  const rows = art.map(cells => cells.flatMap(c => [...c.ch].map(ch => ({ bits: bitsOf(ch), color: c.color, bg: c.bg }))))
-  const cols = Math.max(1, ...rows.map(r => r.length))
-  const rects: string[] = []
-  rows.forEach((cells, cy) => {
-    for (let py = 0; py < 3; py++) {
-      // the colour of each pixel along this pixel row, then one rect per run
-      const line = cells.flatMap(c =>
-        [0, 1].map(px => ((c.bits >> (py * 2 + px)) & 1 ? c.color : c.bg)),
-      )
-      let x = 0
-      while (x < line.length) {
-        const color = line[x]
-        let end = x + 1
-        while (end < line.length && line[end] === color) end++
-        if (color !== undefined) rects.push(`<rect x="${x}" y="${cy * 3 + py}" width="${end - x}" height="1" fill="${color}"/>`)
-        x = end
-      }
-    }
-  })
-  return {
-    width: cols * CELL_W,
-    height: rows.length * CELL_H,
-    source:
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${cols * 2} ${rows.length * 3}" ` +
-      `width="${cols * CELL_W}" height="${rows.length * CELL_H}" preserveAspectRatio="none" shape-rendering="crispEdges">` +
-      rects.join('') +
-      '</svg>',
+const toHalfBlocks = (art: Cell[][]): Cell[][] => {
+  // the pixels, one row of colours (or nothing) per pixel row
+  const px: (string | undefined)[][] = []
+  for (const cells of art) {
+    const chars = cells.flatMap(c => [...c.ch].map(ch => ({ bits: bitsOf(ch), color: c.color, bg: c.bg })))
+    for (let py = 0; py < 3; py++)
+      px.push(chars.flatMap(c => [0, 1].map(dx => ((c.bits >> (py * 2 + dx)) & 1 ? c.color : c.bg))))
   }
+  const width = Math.max(0, ...px.map(r => r.length))
+  const rows: Cell[][] = []
+  for (let y = 0; y < px.length; y += 2) {
+    const cells: Cell[] = []
+    for (let x = 0; x < width; x++) {
+      const top = px[y]?.[x]
+      const bottom = px[y + 1]?.[x]
+      const cell: Cell =
+        top === undefined && bottom === undefined ? { ch: ' ' }
+        : top === undefined ? { ch: '▄', color: bottom }
+        : { ch: top === bottom ? '█' : '▀', color: top, bg: top === bottom ? undefined : bottom }
+      const last = cells[cells.length - 1]
+      if (last && last.color === cell.color && last.bg === cell.bg) last.ch += cell.ch
+      else cells.push(cell)
+    }
+    rows.push(cells)
+  }
+  return rows
 }
 
 // '#rrggbb' for a hue
@@ -1328,8 +1325,7 @@ export const register: Register = on => {
     const p = await read($, pet)
     const now = await $.clock.now()
     const b = belly(p.fedAt, now)
-    const ui = $.ui.resolve(e)
-    const { Box, Button, Text } = ui
+    const { Box, Button, Text } = $.ui.resolve(e)
     const v = VARIANTS[(await read($, variant)) % VARIANTS.length] ?? VARIANTS[0]!
     const buddy = buddyOf(v.name)
     const art = drawCat(f, v)
@@ -1340,21 +1336,17 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="row">
-        {'Svg' in ui ? (
-          <ui.Svg key="art" alt={`${buddy.name}, ${f.mood}`} {...artSvg(art)} />
-        ) : (
-          <Box flexDirection="column">
-            {art.map((cells, i) => (
-              <Text key={`a${i}`}>
-                {cells.map((c, j) => (
-                  <Text key={`c${j}`} color={c.color} backgroundColor={c.bg}>
-                    {c.ch}
-                  </Text>
-                ))}
-              </Text>
-            ))}
-          </Box>
-        )}
+        <Box flexDirection="column">
+          {(e.surface === 'terminal' ? art : toHalfBlocks(art)).map((cells, i) => (
+            <Text key={`a${i}`}>
+              {cells.map((c, j) => (
+                <Text key={`c${j}`} color={c.color} backgroundColor={c.bg}>
+                  {c.ch}
+                </Text>
+              ))}
+            </Text>
+          ))}
+        </Box>
         <Box flexDirection="column" paddingLeft={1}>
           <Text color={floatColor}>{float || ' '}</Text>
           <Text> </Text>
