@@ -542,6 +542,51 @@ const toSextants = (W: number, H: number, at: (x: number, y: number) => string |
   return rows
 }
 
+// ------------------------------------------------------------------ svg
+// The desktop, editor and mobile apps draw text in their own fonts, and most of those (Windows' above all) have no
+// sextants, so the art turned into tofu boxes there. On those surfaces the same cells are drawn as an SVG instead:
+// each character is turned back into its 2x3 pixels, and runs of one colour in a pixel row become one rect.
+const bitsOf = (ch: string) => {
+  if (ch === ' ') return 0
+  if (ch === '█') return 63
+  if (ch === '▌') return 21
+  if (ch === '▐') return 42
+  const n = (ch.codePointAt(0) ?? 0) - 0x1fb00 + 1
+  return n + (n >= 21 ? 1 : 0) + (n >= 41 ? 1 : 0)
+}
+const CELL_W = 8 // css pixels a character takes, about a monospace cell
+const CELL_H = 16
+const artSvg = (art: Cell[][]) => {
+  const rows = art.map(cells => cells.flatMap(c => [...c.ch].map(ch => ({ bits: bitsOf(ch), color: c.color, bg: c.bg }))))
+  const cols = Math.max(1, ...rows.map(r => r.length))
+  const rects: string[] = []
+  rows.forEach((cells, cy) => {
+    for (let py = 0; py < 3; py++) {
+      // the colour of each pixel along this pixel row, then one rect per run
+      const line = cells.flatMap(c =>
+        [0, 1].map(px => ((c.bits >> (py * 2 + px)) & 1 ? c.color : c.bg)),
+      )
+      let x = 0
+      while (x < line.length) {
+        const color = line[x]
+        let end = x + 1
+        while (end < line.length && line[end] === color) end++
+        if (color !== undefined) rects.push(`<rect x="${x}" y="${cy * 3 + py}" width="${end - x}" height="1" fill="${color}"/>`)
+        x = end
+      }
+    }
+  })
+  return {
+    width: cols * CELL_W,
+    height: rows.length * CELL_H,
+    source:
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${cols * 2} ${rows.length * 3}" ` +
+      `width="${cols * CELL_W}" height="${rows.length * CELL_H}" preserveAspectRatio="none" shape-rendering="crispEdges">` +
+      rects.join('') +
+      '</svg>',
+  }
+}
+
 // '#rrggbb' for a hue
 const hslHex = (h: number, s: number, l: number) => {
   const a = s * Math.min(l, 1 - l)
@@ -1283,7 +1328,8 @@ export const register: Register = on => {
     const p = await read($, pet)
     const now = await $.clock.now()
     const b = belly(p.fedAt, now)
-    const { Box, Button, Text } = $.ui.resolve(e)
+    const ui = $.ui.resolve(e)
+    const { Box, Button, Text } = ui
     const v = VARIANTS[(await read($, variant)) % VARIANTS.length] ?? VARIANTS[0]!
     const buddy = buddyOf(v.name)
     const art = drawCat(f, v)
@@ -1294,17 +1340,21 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="row">
-        <Box flexDirection="column">
-          {art.map((cells, i) => (
-            <Text key={`a${i}`}>
-              {cells.map((c, j) => (
-                <Text key={`c${j}`} color={c.color} backgroundColor={c.bg}>
-                  {c.ch}
-                </Text>
-              ))}
-            </Text>
-          ))}
-        </Box>
+        {'Svg' in ui ? (
+          <ui.Svg key="art" alt={`${buddy.name}, ${f.mood}`} {...artSvg(art)} />
+        ) : (
+          <Box flexDirection="column">
+            {art.map((cells, i) => (
+              <Text key={`a${i}`}>
+                {cells.map((c, j) => (
+                  <Text key={`c${j}`} color={c.color} backgroundColor={c.bg}>
+                    {c.ch}
+                  </Text>
+                ))}
+              </Text>
+            ))}
+          </Box>
+        )}
         <Box flexDirection="column" paddingLeft={1}>
           <Text color={floatColor}>{float || ' '}</Text>
           <Text> </Text>

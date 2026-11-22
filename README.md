@@ -11,7 +11,7 @@ A lil green alien cat that lives in the band above your Claude Code prompt and r
 
 ## Drawn in sextants
 
-Every buddy is drawn with sextant characters (🬀-🬻), which split a character into 2x3 pixels. A character can show only two colours, so every design is drawn to the character grid: each feature owns whole characters, extras (sparkles, rain, hearts, the ship) are only placed where a character keeps two colours, and nothing breathes by a pixel (they hop a character row on the beat instead). No character ever bleeds a third colour. Glorp is about 14x6 characters, Mogo and Claude about 14x7, dggL 15x9. Your terminal font needs Unicode 13 sextants (Cascadia, GNOME Terminal and most current terminals have them).
+Every buddy is drawn with sextant characters (🬀-🬻), which split a character into 2x3 pixels. A character can show only two colours, so every design is drawn to the character grid: each feature owns whole characters, extras (sparkles, rain, hearts, the ship) are only placed where a character keeps two colours, and nothing breathes by a pixel (they hop a character row on the beat instead). No character ever bleeds a third colour. Glorp is about 14x6 characters, Mogo and Claude about 14x7, dggL 15x9. Your terminal font needs Unicode 13 sextants (Cascadia, GNOME Terminal and most current terminals have them). The desktop app, VS Code and the mobile app draw text in fonts that often lack them (Windows' do), so there the art is drawn as an SVG of the same pixels instead and needs no font at all.
 
 ## Mogo
 
