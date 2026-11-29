@@ -3,7 +3,10 @@ import { expect, test } from 'claude-code/testing'
 const BAND = {
   plugin: 'glorp',
   component: 'AbovePrompt',
-  props: { hasSurvey: false, isCollapsed: false, isWorking: false, bodyColumns: 80 },
+  props: {
+    hasSurvey: false, isCollapsed: false, isWorking: false, bodyColumns: 80, maxRows: 12,
+    scroll: { offset: 0, bodyRows: 40 }, view: {},
+  },
 } as const
 
 const SEXTANT = /[\u{1FB00}-\u{1FB3B}]/u
