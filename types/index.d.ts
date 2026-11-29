@@ -4,10 +4,9 @@ export type Mood = 'idle' | 'think' | 'read' | 'code' | 'test' | 'happy' | 'sad'
 // sub: the half of the frame we're in (0 or 1; dggL animates every 250ms); at: the frame its mood last changed
 export type Face = { mood: Mood; line: string; blink: boolean; since: number; shown: number; frame: number; sub?: number; at?: number }
 
-export type Pet = { xp: number; fedAt: number; pets: number }
-
 declare module 'claude-code' {
   interface PluginState {
-    glorp: { face: Face; pet: Pet; variant: number }
+    // variant: the look shown, an index into VARIANTS; scheme: Holmes's colour scheme, an index into HOLMES_SCHEMES
+    glorp: { face: Face; variant: number; scheme: number }
   }
 }

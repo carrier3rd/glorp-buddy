@@ -1,0 +1,107 @@
+// The sextant and half-block encoders every buddy's art goes through (moved out of register.tsx in 0.16.0 so the
+// Holmes art, its tests and the preview script share them).
+
+export type Cell = { ch: string; color?: string; bg?: string }
+
+// ------------------------------------------------------------------ sextants
+// A sextant character (U+1FB00-1FB3B) splits a cell into 2x3 near-square pixels: three times the half-blocks' detail
+// in the same space. A cell still shows only two colours (foreground and background), so each 2x3 block keeps the two
+// colours that lose the least, and every pixel takes the nearer of them. Sprites drawn for sextants line their
+// features up with the 2x3 blocks so nothing is lost.
+export const rgbOf = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
+export const dist2 = (a: string | undefined, b: string | undefined) => {
+  if (a === b) return 0
+  if (a === undefined || b === undefined) return 3 * 160 * 160 // keep the transparent edge unless colour clearly wins
+  const [p, q] = [rgbOf(a), rgbOf(b)]
+  return (p[0]! - q[0]!) ** 2 + (p[1]! - q[1]!) ** 2 + (p[2]! - q[2]!) ** 2
+}
+export const lum = (hex: string) => {
+  const [r, g, b] = rgbOf(hex)
+  return 0.3 * r! + 0.59 * g! + 0.11 * b!
+}
+export const sextantChar = (bits: number) =>
+  bits === 0 ? ' '
+  : bits === 63 ? '█'
+  : bits === 21 ? '▌'
+  : bits === 42 ? '▐'
+  : String.fromCodePoint(0x1fb00 + bits - 1 - (bits > 21 ? 1 : 0) - (bits > 42 ? 1 : 0))
+
+export const toSextants = (W: number, H: number, at: (x: number, y: number) => string | undefined): Cell[][] => {
+  const rows: Cell[][] = []
+  for (let y = 0; y < H; y += 3) {
+    const cells: Cell[] = []
+    for (let x = 0; x < W; x += 2) {
+      // pixel k of the block is column k % 2, row k / 2; bit k marks the sextant
+      const px = [0, 1, 2, 3, 4, 5].map(k => at(x + (k % 2), y + (k >> 1)))
+      const kinds = [...new Set(px)]
+      let pair: (string | undefined)[] = kinds
+      if (kinds.length > 2) {
+        // losing a thin dark detail (an eye, a line of outline or smile: dark and only 1-2 pixels here) costs more
+        // than losing the same amount of skin, so those survive where three colours meet
+        const weight = (c: string | undefined) =>
+          c !== undefined && lum(c) < 70 && px.filter(p => p === c).length <= 2 ? 2.5 : 1
+        let best = Infinity
+        for (let i = 0; i < kinds.length; i++)
+          for (let j = i + 1; j < kinds.length; j++) {
+            const e = px.reduce((s, c) => s + weight(c) * Math.min(dist2(c, kinds[i]), dist2(c, kinds[j])), 0)
+            if (e < best) [best, pair] = [e, [kinds[i], kinds[j]]]
+          }
+      }
+      // the foreground is a real colour; the background is the other colour, or nothing
+      const fg = pair.find(c => c !== undefined)
+      const bg = pair.find(c => c !== fg)
+      let bits = 0
+      px.forEach((c, k) => {
+        if (fg !== undefined && dist2(c, fg) <= dist2(c, bg)) bits |= 1 << k
+      })
+      const cell: Cell = fg === undefined ? { ch: ' ' } : { ch: sextantChar(bits), color: fg, bg }
+      const last = cells[cells.length - 1]
+      if (last && last.color === cell.color && last.bg === cell.bg) last.ch += cell.ch
+      else cells.push(cell)
+    }
+    rows.push(cells)
+  }
+  return rows
+}
+
+// ------------------------------------------------------------------ half blocks
+// The desktop, editor and mobile apps draw text in their own fonts, and most of those (Windows' above all) have no
+// sextants, so the art turned into tofu boxes there (an SVG instead drew nothing in the band). On those surfaces the
+// same cells are turned back into their 2x3 pixels and redrawn with the upper half block (U+2580), which every font
+// has: a character shows the pixel above in its colour and the one below in its background, so the art comes out
+// twice as wide and half again as tall, in the same colours.
+export const bitsOf = (ch: string) => {
+  if (ch === ' ') return 0
+  if (ch === '█') return 63
+  if (ch === '▌') return 21
+  if (ch === '▐') return 42
+  const n = (ch.codePointAt(0) ?? 0) - 0x1fb00 + 1
+  return n + (n >= 21 ? 1 : 0) + (n >= 41 ? 1 : 0)
+}
+export const toHalfBlocks = (art: Cell[][]): Cell[][] => {
+  // the pixels, one row of colours (or nothing) per pixel row
+  const px: (string | undefined)[][] = []
+  for (const cells of art) {
+    const chars = cells.flatMap(c => [...c.ch].map(ch => ({ bits: bitsOf(ch), color: c.color, bg: c.bg })))
+    for (let py = 0; py < 3; py++)
+      px.push(chars.flatMap(c => [0, 1].map(dx => ((c.bits >> (py * 2 + dx)) & 1 ? c.color : c.bg))))
+  }
+  const width = Math.max(0, ...px.map(r => r.length))
+  const rows: Cell[][] = []
+  for (let y = 0; y < px.length; y += 2) {
+    const cells: Cell[] = []
+    for (let x = 0; x < width; x++) {
+      const top = px[y]?.[x]
+      const bottom = px[y + 1]?.[x]
+      const cell: Cell =
+        top === undefined && bottom === undefined ? { ch: ' ' }
+        : top === undefined ? { ch: '▄', color: bottom }
+        : { ch: top === bottom ? '█' : '▀', color: top, bg: top === bottom ? undefined : bottom }
+      const last = cells[cells.length - 1]
+      if (last && last.color === cell.color && last.bg === cell.bg) last.ch += cell.ch
+      else cells.push(cell)
+    }
+    rows.push(cells)
+  }
+  return rows
+}

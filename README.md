@@ -6,12 +6,11 @@ A lil green alien cat that lives in the band above your Claude Code prompt and r
 - Bounces and grins when tests pass, droops when they fail, panics with glowing eyes on `git push`
 - Glances around, blinks and breathes while idle; falls asleep (zZ) after 10 quiet minutes
 - Talks in a little typewriter speech bubble
-- Gains levels from activity, gets hungry if you don't prompt it, and keeps its stats between sessions
-- Press `p` to pet it, `b` to switch buddy (glorp, mogo, claude, dggL), and `s` to cycle glorp's five looks (classic, chonk, antenna, derp, smol); the style button only shows for glorp, the others have one look each
+- Press `p` to pet it and `b` to switch buddy (glorp, mogo, holmes, claude, dggL). `s` cycles the looks of the buddies that have several (glorp's five: classic, chonk, antenna, derp, smol; Holmes's three: owl, horned, snowy), and `c` cycles Holmes's colour schemes; those buttons only show for the buddies they apply to. Your picks are kept between sessions
 
 ## Drawn in sextants
 
-Every buddy is drawn with sextant characters (🬀-🬻), which split a character into 2x3 pixels. A character can show only two colours, so every design is drawn to the character grid: each feature owns whole characters, extras (sparkles, rain, hearts, the ship) are only placed where a character keeps two colours, and nothing breathes by a pixel (they hop a character row on the beat instead). No character ever bleeds a third colour. Glorp is about 14x6 characters, Mogo and Claude about 14x7, dggL 15x9. Your terminal font needs Unicode 13 sextants (Cascadia, GNOME Terminal and most current terminals have them). The desktop app, VS Code and the mobile app draw text in fonts that often lack them (Windows' do), so there the art is redrawn with half blocks (▀), which every font has: the same pixels and colours, a little wider.
+Every buddy is drawn with sextant characters (🬀-🬻), which split a character into 2x3 pixels. A character can show only two colours, so every design is drawn to the character grid: each feature owns whole characters, extras (sparkles, rain, hearts, the ship) are only placed where a character keeps two colours, and nothing breathes by a pixel (they hop a character row on the beat instead). No character ever bleeds a third colour. Glorp is about 14x6 characters, Mogo, Holmes and Claude about 14x7, dggL 15x9. Your terminal font needs Unicode 13 sextants (Cascadia, GNOME Terminal and most current terminals have them). The desktop app, VS Code and the mobile app draw text in fonts that often lack them (Windows' do), so there the art is redrawn with half blocks (▀), which every font has: the same pixels and colours, a little wider.
 
 ## Mogo
 
@@ -21,6 +20,20 @@ The default look is a chibi Mogo, the living planet: pale poles, a green band ro
 - Thinking: turns slowly, emblem pulsing, clouds swirling. Reading: a scan line sweeps down him. Coding: fast spin, rippling band
 - Tests: the emblem flickers amber and green. Happy: fast spin, lime emblem and sparkles. Sad: faded colours, a storm cloud rains on him
 - Shocked: shakes, emblem flashing red. Asleep: night side, aurora and stars. Petted: the emblem turns into a heart and hearts float up
+
+## Holmes
+
+Holmes is a detective owl in a tweed deerstalker (checked a character at a time, the tied-up ear flaps as a bow on top, a dark peak). He's dry and observant, and talks like a detective on a case, with the odd owl pun.
+
+- Looks (`s`): **owl**, round and brown with pale eye discs meeting over an orange beak, two chevrons on his belly and little ear tufts beside the hat; **horned**, a great horned owl with tall ear tufts standing up beside the hat, stern dark brows running into its peak, yellow eyes and a dark body; **snowy**, a snowy owl, white with a few dark flecks, golden eyes and no tufts: the cleanest silhouette
+- Colour schemes (`c`): **classic** (browns, a burgundy bow), **film noir** (black, white and greys, with a red hat band), **midnight** (navy and gold)
+- Idle: breathes (a hop of a character row every 4s), glances left and right, and once every 12 seconds a slow wink. He blinks now and then in every mood but happy, love and sleep
+- Thinking: looks up and to the side. Reading: a notebook at his feet (the colour of his hat's bow), eyes half lidded, following the lines. Coding: writing in the notebook, a line of ink a pixel at a time, then a fresh page
+- Tests: eyes darting left and right. Happy: ^ ^ eyes and a hop. Sad: drooping lids, eyes down
+- Shocked: pinprick pupils, and his hat pops up off his head. Asleep: the hat slides down over his eyes, zZ. Petted: heart eyes, with hearts
+- The first time he's shown he introduces himself; after that he says hello like the others
+
+Every mood and frame, in every look and scheme, keeps each character to two colours (`tests/holmes.test.tsx` checks all of them).
 
 ## Claude
 

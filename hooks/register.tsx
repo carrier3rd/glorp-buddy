@@ -1,7 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Face, Mood, Pet } from '../types'
+import type { Face, Mood } from '../types'
+import { toHalfBlocks, toSextants, type Cell } from './cells'
+import { drawHolmes, HOLMES_LOOKS, HOLMES_SCHEMES, SCHEME_LABEL, type HolmesLook } from './holmes'
 
 const face = atom({ plugin: 'glorp', key: 'face' } as const, {
   mood: 'idle',
@@ -12,10 +14,12 @@ const face = atom({ plugin: 'glorp', key: 'face' } as const, {
   frame: 0,
 } as Face)
 const variant = atom({ plugin: 'glorp', key: 'variant' } as const, 0)
-const pet = atom({ plugin: 'glorp', key: 'pet' } as const, { xp: 0, fedAt: 0, pets: 0 } as Pet)
+// Holmes's colour scheme, an index into HOLMES_SCHEMES (`c` cycles it)
+const scheme = atom({ plugin: 'glorp', key: 'scheme' } as const, 0)
 
 // ------------------------------------------------------------------ the cat
-// The looks. Mogo and Claude are drawn by code (drawMogo, drawClaude); the cats are drawn in sextant pixels (grid);
+// The looks. Mogo and Claude are drawn by code (drawMogo, drawClaude); the cats are drawn in sextant pixels (grid),
+// and so is Holmes, the detective owl, whose three looks live in holmes.ts;
 // dggL is square-pixel art squeezed onto the sextant grid (body). Letters: G fur, D ear shade, A antenna, T antenna
 // tip, L paw, P nose, E eye, W glint, M mouth; paint/skin: a look's own colours over the cat's.
 type Variant = {
@@ -421,7 +425,11 @@ const VARIANTS: Variant[] = [
       K: '#2b2f3a', Q: '#c9ced8', A: '#ffd635', N: '#6a5cff', J: '#ff8f4d',
     },
   },
+  // Holmes's three looks (0.16.0), drawn by drawHolmes. They go last: the saved look is an index into this list, so
+  // everyone else's keeps its meaning.
+  ...HOLMES_LOOKS.map(name => ({ name, body: [], eyes: [], mouth: [0, 0] as [number, number] })),
 ]
+const isHolmes = (name: string): name is HolmesLook => (HOLMES_LOOKS as readonly string[]).includes(name)
 
 
 // the grid cats' eyes and mouths: two characters each (4x3 sextant pixels), each character holding at most two
@@ -478,111 +486,7 @@ const LOOKS: Record<Mood, Look> = {
 }
 
 const SKIN: Partial<Record<Mood, string>> = { sleep: '#6f9a45', sad: '#7fb07a' }
-
-type Cell = { ch: string; color?: string; bg?: string }
-
-// ------------------------------------------------------------------ sextants
-// A sextant character (U+1FB00-1FB3B) splits a cell into 2x3 near-square pixels: three times the half-blocks' detail
-// in the same space. A cell still shows only two colours (foreground and background), so each 2x3 block keeps the two
-// colours that lose the least, and every pixel takes the nearer of them. Sprites drawn for sextants line their
-// features up with the 2x3 blocks so nothing is lost.
-const rgbOf = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
-const dist2 = (a: string | undefined, b: string | undefined) => {
-  if (a === b) return 0
-  if (a === undefined || b === undefined) return 3 * 160 * 160 // keep the transparent edge unless colour clearly wins
-  const [p, q] = [rgbOf(a), rgbOf(b)]
-  return (p[0]! - q[0]!) ** 2 + (p[1]! - q[1]!) ** 2 + (p[2]! - q[2]!) ** 2
-}
-const lum = (hex: string) => {
-  const [r, g, b] = rgbOf(hex)
-  return 0.3 * r! + 0.59 * g! + 0.11 * b!
-}
-const sextantChar = (bits: number) =>
-  bits === 0 ? ' '
-  : bits === 63 ? '█'
-  : bits === 21 ? '▌'
-  : bits === 42 ? '▐'
-  : String.fromCodePoint(0x1fb00 + bits - 1 - (bits > 21 ? 1 : 0) - (bits > 42 ? 1 : 0))
-
-const toSextants = (W: number, H: number, at: (x: number, y: number) => string | undefined): Cell[][] => {
-  const rows: Cell[][] = []
-  for (let y = 0; y < H; y += 3) {
-    const cells: Cell[] = []
-    for (let x = 0; x < W; x += 2) {
-      // pixel k of the block is column k % 2, row k / 2; bit k marks the sextant
-      const px = [0, 1, 2, 3, 4, 5].map(k => at(x + (k % 2), y + (k >> 1)))
-      const kinds = [...new Set(px)]
-      let pair: (string | undefined)[] = kinds
-      if (kinds.length > 2) {
-        // losing a thin dark detail (an eye, a line of outline or smile: dark and only 1-2 pixels here) costs more
-        // than losing the same amount of skin, so those survive where three colours meet
-        const weight = (c: string | undefined) =>
-          c !== undefined && lum(c) < 70 && px.filter(p => p === c).length <= 2 ? 2.5 : 1
-        let best = Infinity
-        for (let i = 0; i < kinds.length; i++)
-          for (let j = i + 1; j < kinds.length; j++) {
-            const e = px.reduce((s, c) => s + weight(c) * Math.min(dist2(c, kinds[i]), dist2(c, kinds[j])), 0)
-            if (e < best) [best, pair] = [e, [kinds[i], kinds[j]]]
-          }
-      }
-      // the foreground is a real colour; the background is the other colour, or nothing
-      const fg = pair.find(c => c !== undefined)
-      const bg = pair.find(c => c !== fg)
-      let bits = 0
-      px.forEach((c, k) => {
-        if (fg !== undefined && dist2(c, fg) <= dist2(c, bg)) bits |= 1 << k
-      })
-      const cell: Cell = fg === undefined ? { ch: ' ' } : { ch: sextantChar(bits), color: fg, bg }
-      const last = cells[cells.length - 1]
-      if (last && last.color === cell.color && last.bg === cell.bg) last.ch += cell.ch
-      else cells.push(cell)
-    }
-    rows.push(cells)
-  }
-  return rows
-}
-
-// ------------------------------------------------------------------ half blocks
-// The desktop, editor and mobile apps draw text in their own fonts, and most of those (Windows' above all) have no
-// sextants, so the art turned into tofu boxes there (an SVG instead drew nothing in the band). On those surfaces the
-// same cells are turned back into their 2x3 pixels and redrawn with the upper half block (U+2580), which every font
-// has: a character shows the pixel above in its colour and the one below in its background, so the art comes out
-// twice as wide and half again as tall, in the same colours.
-const bitsOf = (ch: string) => {
-  if (ch === ' ') return 0
-  if (ch === '█') return 63
-  if (ch === '▌') return 21
-  if (ch === '▐') return 42
-  const n = (ch.codePointAt(0) ?? 0) - 0x1fb00 + 1
-  return n + (n >= 21 ? 1 : 0) + (n >= 41 ? 1 : 0)
-}
-const toHalfBlocks = (art: Cell[][]): Cell[][] => {
-  // the pixels, one row of colours (or nothing) per pixel row
-  const px: (string | undefined)[][] = []
-  for (const cells of art) {
-    const chars = cells.flatMap(c => [...c.ch].map(ch => ({ bits: bitsOf(ch), color: c.color, bg: c.bg })))
-    for (let py = 0; py < 3; py++)
-      px.push(chars.flatMap(c => [0, 1].map(dx => ((c.bits >> (py * 2 + dx)) & 1 ? c.color : c.bg))))
-  }
-  const width = Math.max(0, ...px.map(r => r.length))
-  const rows: Cell[][] = []
-  for (let y = 0; y < px.length; y += 2) {
-    const cells: Cell[] = []
-    for (let x = 0; x < width; x++) {
-      const top = px[y]?.[x]
-      const bottom = px[y + 1]?.[x]
-      const cell: Cell =
-        top === undefined && bottom === undefined ? { ch: ' ' }
-        : top === undefined ? { ch: '▄', color: bottom }
-        : { ch: top === bottom ? '█' : '▀', color: top, bg: top === bottom ? undefined : bottom }
-      const last = cells[cells.length - 1]
-      if (last && last.color === cell.color && last.bg === cell.bg) last.ch += cell.ch
-      else cells.push(cell)
-    }
-    rows.push(cells)
-  }
-  return rows
-}
+// ------------------------------------------------------------------ sextants and half blocks: see cells.ts
 
 // '#rrggbb' for a hue
 const hslHex = (h: number, s: number, l: number) => {
@@ -1011,8 +915,9 @@ const drawClaude = (f: Face): Cell[][] => {
   return gridCells(W, Hd, paint, grid)
 }
 
-const drawCat = (f: Face, v: Variant): Cell[][] => {
+const drawCat = (f: Face, v: Variant, schemeAt = 0): Cell[][] => {
   if (v.name === 'mogo') return drawMogo(f)
+  if (isHolmes(v.name)) return drawHolmes(f, v.name, HOLMES_SCHEMES[schemeAt % HOLMES_SCHEMES.length]!)
   if (v.name === 'claude') return drawClaude(f)
   if (v.grid) return drawGrid(f, v)
   // square-pixel art squeezed onto the sextant grid (dggL): blink, pose, then a hop on the breath beat
@@ -1090,7 +995,6 @@ const pick = (xs: string[]) => xs[Math.floor(Math.random() * xs.length)] ?? ''
 const GLORP = {
   hello: ['glorp.', 'glorp glorp. (hello)', 'i have landed. what are we building', 'greetings, earth programmer.'],
   wake: ['glorp?? i was charging my antennae', 'mrrp. awake. mostly.'],
-  fed: ['nom. prompts are delicious on this planet', 'glorp! fuel received'],
   think: ['glorp...', 'consulting the mothership...', 'antennae tingling. thinking.', 'hmm. hm. hmmm.'],
   read: ['scanning earth files...', 'reading. very slowly. with my eyes.', 'what is this human code'],
   code: ['typing with my toe beans', 'writing earth code. glorp.', 'tap tap tap'],
@@ -1108,7 +1012,6 @@ const GLORP = {
   done: ['done. glorp.', 'your turn, earthling', 'mission complete :3', 'mrrp. what next'],
   pet: ['purrrrrglorp', ':3', 'antennae wiggling happily', 'you may continue petting'],
   sleep: ['zzz... glorp... zzz'],
-  levelUp: ['glorp grew to level'],
   restyle: ['new look. glorp!', 'shapeshifting complete', 'do you like this one?'],
 }
 type Lines = typeof GLORP
@@ -1117,7 +1020,6 @@ type Lines = typeof GLORP
 const MOGO: Lines = {
   hello: ['mogo does not socialize. mogo will make an exception.', 'a small planet has entered your orbit.', 'mogo is here. mogo turns toward you.'],
   wake: ['mogo stirs. the forests rustle.', 'mogo was not asleep. mogo was rotating.'],
-  fed: ['mogo absorbs your words like sunlight.', 'nourishment received. the forests grow.'],
   think: ['mogo ponders.', 'mogo consults the core.', 'a weather system of thought is forming.', 'mogo is thinking at planetary speed.'],
   read: ['mogo surveys the files from orbit.', 'mogo reads. slowly. at the speed of continents.', 'scanning the surface...'],
   code: ['mogo reshapes the land.', 'tectonic edits in progress.', 'mogo writes. continents shift.'],
@@ -1135,7 +1037,6 @@ const MOGO: Lines = {
   done: ['mogo has finished.', 'your turn, small one.', 'the work is done. mogo rests.', 'mogo awaits.'],
   pet: ['mogo is... fond of this.', 'the forests ripple happily.', 'a warm breeze crosses mogo.', 'you may continue. mogo permits it.'],
   sleep: ['zzz... mogo dreams of nebulae... zzz'],
-  levelUp: ['mogo grew to level'],
   restyle: ['mogo has returned to orbit.'],
 }
 
@@ -1143,7 +1044,6 @@ const MOGO: Lines = {
 const CLAUDE: Lines = {
   hello: ['hi! what are we making today?', 'spark online. ready when you are.', 'hello! ✻'],
   wake: ['oh! hi. i was just recharging my rays.', "i'm up! i'm up."],
-  fed: ['ooh, a prompt. thank you!', 'context received. delicious.'],
   think: ['thinking...', 'pondering...', 'considering a few approaches...', 'hmm, let me reason about this.'],
   read: ['reading the code...', 'getting some context first.', 'let me look at that file.'],
   code: ['making the edit.', 'writing code. rays spinning.', 'tidy little diff incoming.'],
@@ -1161,7 +1061,6 @@ const CLAUDE: Lines = {
   done: ['done! anything else?', 'your turn!', 'all finished. ✻', 'what next?'],
   pet: ['aw, thank you.', 'rays tingling happily.', '✻ ✻ ✻', 'this is very nice. keep going.'],
   sleep: ['zzz... dreaming in tokens... zzz'],
-  levelUp: ['spark grew to level'],
   restyle: ['claude mode! ✻', 'hi, it me. the spark.'],
 }
 
@@ -1169,7 +1068,6 @@ const CLAUDE: Lines = {
 const DGGL: Lines = {
   hello: ['dggL', 'hi chat dggL', 'dggL dggL dggL', 'oh hey, a stream!'],
   wake: ['huh?? was i timed out', "i'm here i'm here dggL"],
-  fed: ['dggL thanks for the prompt', 'ooh content'],
   think: ['hmmm...', 'chat is thinking...', 'cooking...', 'let him cook'],
   read: ['reading the docs (rare)', 'checking the sources...', 'reading chat... i mean the code'],
   code: ['typing in chat', 'writing code dggL', 'tap tap tap'],
@@ -1187,41 +1085,69 @@ const DGGL: Lines = {
   done: ['done! dggL', 'your turn', 'gg', 'what next chat?'],
   pet: ['dggL', 'dggL dggL', 'aww dggL', 'more pets pls'],
   sleep: ['zzz... dggL... zzz'],
-  levelUp: ['dggL grew to level'],
   restyle: ['dggL', 'hi chat! dggL'],
 }
 
-const LINES: Record<string, Lines> = { mogo: MOGO, claude: CLAUDE, dggL: DGGL }
+// Holmes, the detective owl: dry, observant, short, now and then an owl pun
+const HOLMES: Lines = {
+  hello: ['holmes. consulting detective. what is the case?', 'ah. you have a bug. i can tell by your posture.', 'a new case. how promising.', 'evening. i see you have been coding.'],
+  wake: ['i was not asleep. i was observing with my eyes closed.', 'hm? ah. the case resumes.'],
+  think: ['let me consider the evidence.', 'hm. curious.', 'one moment. deducing.', 'the facts do not fit yet. they will.'],
+  read: ['examining the scene...', 'every file leaves a trace.', 'reading the fine print. all of it.'],
+  code: ['amending the record.', 'noted.', 'a small correction, in ink.'],
+  agent: ['dispatching an associate.', 'i have people for this.'],
+  web: ['consulting the archives.', 'checking outside sources.'],
+  test: ['now we test the theory.', 'the moment of proof.'],
+  push: ['TO MAIN? bold. that goes live.', 'publishing the findings?! no retractions.'],
+  bash: ['questioning the terminal.', 'a few discreet inquiries.', 'running the usual checks.'],
+  denied: ['very well. that door stays shut.'],
+  testFail: ['the theory has holes. back to the evidence.', 'red. someone is lying. probably the test.'],
+  error: ['an unexpected twist.', 'that was not in my notes.', 'a clue, dressed as an error.'],
+  testPass: ['all green. case closed.', 'the theory holds. naturally.'],
+  pushed: ['the findings are public. live in about ten minutes.'],
+  committed: ['entered into the record.'],
+  done: ['case closed. for now.', 'your move.', 'the evidence is in. over to you.', 'whooo is next?'],
+  pet: ['most irregular. carry on.', 'hoo. acceptable.', 'the feathers approve.', 'i shall allow it.'],
+  sleep: ['zzz... reviewing the case files... zzz'],
+  restyle: ['a disguise. naturally.', 'a change of coat. no one will suspect.', 'master of disguise, at your service.'],
+}
+// the first time Holmes is shown (once: `holmesIntro` in the store)
+const HOLMES_INTRO = ['holmes, consulting owl. s for a disguise, c for the lighting.']
+// `c`: a line per colour scheme
+const HOLMES_SCHEME_LINES: Record<string, string> = {
+  classic: 'back in the tweed.',
+  noir: 'the city was grey. the hat band was not.',
+  midnight: 'night shift. owls work best in the dark.',
+}
 
-// the mascots: `b` switches between them; only glorp has several looks, which `s` cycles
+const LINES: Record<string, Lines> = { mogo: MOGO, holmes: HOLMES, claude: CLAUDE, dggL: DGGL }
+
+// the mascots: `b` switches between them; glorp and Holmes have several looks, which `s` cycles (the one last picked
+// is kept in the store as glorpLook / holmesLook), and Holmes has colour schemes, which `c` cycles (holmesScheme)
 const BUDDIES: { name: string; looks: string[] }[] = [
   { name: 'glorp', looks: ['classic', 'chonk', 'antenna', 'derp', 'smol'] },
   { name: 'mogo', looks: ['mogo'] },
+  { name: 'holmes', looks: [...HOLMES_LOOKS] },
   { name: 'claude', looks: ['claude'] },
   { name: 'dggL', looks: ['dggL'] },
 ]
 const lookIndex = (name: string) => Math.max(0, VARIANTS.findIndex(v => v.name === name))
 const buddyOf = (look: string) => BUDDIES.find(b => b.looks.includes(look)) ?? BUDDIES[0]!
-const lines = async ($: EngineInterface): Promise<Lines> =>
-  LINES[VARIANTS[(await read($, variant)) % VARIANTS.length]?.name ?? ''] ?? GLORP
+const shownLook = async ($: EngineInterface) => VARIANTS[(await read($, variant)) % VARIANTS.length]?.name ?? ''
+const lines = async ($: EngineInterface): Promise<Lines> => LINES[buddyOf(await shownLook($)).name] ?? GLORP
 
-const level = (xp: number) => 1 + Math.floor(Math.sqrt(xp / 10))
-
-const HOUR = 3600_000
-// full belly right after a prompt, empty after 8 hours without one
-const belly = (fedAt: number, now: number) =>
-  fedAt === 0 ? 0 : Math.max(0, 5 - Math.floor((now - fedAt) / (1.6 * HOUR)))
+// a buddy says hello as it appears; Holmes gives his intro instead the first time he's shown
+async function greet($: EngineInterface, mood: Mood) {
+  if (isHolmes(await shownLook($)) && !(await $.store.get('holmesIntro'))) {
+    await $.store.set('holmesIntro', true)
+    return say($, mood, pick(HOLMES_INTRO))
+  }
+  await say($, mood, pick((await lines($)).hello))
+}
 
 async function say($: EngineInterface, mood: Mood, line: string) {
   const now = await $.clock.now()
   await update($, face, f => ({ ...f, mood, line, blink: false, since: now, shown: 0, at: mood !== f.mood ? f.frame : f.at }))
-}
-
-async function gainXp($: EngineInterface, n: number) {
-  const before = level((await read($, pet)).xp)
-  await update($, pet, p => ({ ...p, xp: p.xp + n }))
-  const after = level((await read($, pet)).xp)
-  if (after > before) $.ui.toast(`${pick((await lines($)).levelUp)} ${after}!`)
 }
 
 // one tick every 125ms: the typewriter moves on every tick, the body every fourth
@@ -1249,10 +1175,10 @@ async function tick($: EngineInterface, n: number) {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    const saved = (await $.store.get('pet')) as Pet | undefined
-    if (saved) await update($, pet, () => saved)
     const savedVariant = Number((await $.store.get('variant')) ?? 0)
     await update($, variant, () => (Number.isFinite(savedVariant) ? savedVariant : 0))
+    const savedScheme = (HOLMES_SCHEMES as readonly string[]).indexOf(String((await $.store.get('holmesScheme')) ?? ''))
+    await update($, scheme, () => Math.max(0, savedScheme))
     // a new look is shown once, the first time it loads (0.4.0 claude, 0.5.0 dggL); `s` then cycles as usual
     for (const [look, key] of [['claude', 'claudeIntro'], ['dggL', 'dgglIntro']] as const) {
       if (await $.store.get(key)) continue
@@ -1261,7 +1187,7 @@ export const register: Register = on => {
       await $.store.set('variant', at)
       await $.store.set(key, true)
     }
-    await say($, 'idle', pick((await lines($)).hello))
+    await greet($, 'idle')
 
     let n = 0
     $.clock.every(125, () => {
@@ -1274,12 +1200,7 @@ export const register: Register = on => {
 
   on('prompt.submit', async ($, e, next) => {
     const f = await read($, face)
-    const now = await $.clock.now()
-    const wasHungry = belly((await read($, pet)).fedAt, now) <= 1
-    await update($, pet, p => ({ ...p, fedAt: now }))
-    await gainXp($, 1)
-    await $.store.set('pet', await read($, pet))
-    await say($, 'think', pick(f.mood === 'sleep' ? (await lines($)).wake : wasHungry ? (await lines($)).fed : (await lines($)).think))
+    await say($, 'think', pick(f.mood === 'sleep' ? (await lines($)).wake : (await lines($)).think))
     return next(e)
   })
 
@@ -1299,13 +1220,11 @@ export const register: Register = on => {
     else if (t === 'Bash') await say($, 'code', pick((await lines($)).bash))
 
     const ran = await next(e)
-    await gainXp($, 1)
 
     if (ran.deny !== undefined) await say($, 'sad', pick((await lines($)).denied))
     else if (ran.isError) await say($, 'sad', pick(isTest ? (await lines($)).testFail : (await lines($)).error))
     else if (isTest) {
       await say($, 'happy', pick((await lines($)).testPass))
-      await gainXp($, 5)
     } else if (isPush) await say($, 'happy', pick((await lines($)).pushed))
     else if (/git commit/.test(cmd)) await say($, 'happy', pick((await lines($)).committed))
 
@@ -1315,20 +1234,19 @@ export const register: Register = on => {
   on('turn.complete', async ($, e, next) => {
     const f = await read($, face)
     if (f.mood !== 'sad') await say($, 'idle', pick((await lines($)).done))
-    await $.store.set('pet', await read($, pet))
     return next(e)
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) return next(e)
     const f = await read($, face)
-    const p = await read($, pet)
-    const now = await $.clock.now()
-    const b = belly(p.fedAt, now)
     const { Box, Button, Text } = $.ui.resolve(e)
     const v = VARIANTS[(await read($, variant)) % VARIANTS.length] ?? VARIANTS[0]!
     const buddy = buddyOf(v.name)
-    const art = drawCat(f, v)
+    const schemeAt = await read($, scheme)
+    const art = drawCat(f, v, schemeAt)
+    // the buddy's look last picked with `s` (glorpLook, holmesLook)
+    const lookKey = (name: string) => `${name}Look`
     const floatColor = f.mood === 'shock' ? 'cyan' : f.mood === 'love' ? '#ff4d6d' : 'gray'
     const floats = LOOKS[f.mood].float
     const float = floats[f.frame % floats.length] ?? ''
@@ -1356,10 +1274,6 @@ export const register: Register = on => {
             <Text dimColor>{isTyping ? '▌' : ''}</Text>
           </Text>
           <Text> </Text>
-          <Text dimColor>
-            lvl {level(p.xp)} · belly {'█'.repeat(b)}
-            {'░'.repeat(5 - b)} · pets {p.pets}
-          </Text>
           <Box flexDirection="row">
             <Button
               key="pet"
@@ -1367,9 +1281,7 @@ export const register: Register = on => {
               hotkey="p"
               plain
               onPress={async () => {
-                await update($, pet, x => ({ ...x, pets: x.pets + 1 }))
                 await say($, 'love', pick((await lines($)).pet))
-                await $.store.set('pet', await read($, pet))
               }}
             />
             <Text> </Text>
@@ -1379,15 +1291,15 @@ export const register: Register = on => {
               hotkey="b"
               plain
               onPress={async () => {
-                const i = BUDDIES.indexOf(buddyOf(VARIANTS[(await read($, variant)) % VARIANTS.length]?.name ?? ''))
+                const i = BUDDIES.indexOf(buddyOf(await shownLook($)))
                 const nextBuddy = BUDDIES[(i + 1) % BUDDIES.length]!
-                // glorp comes back in the look you last picked for it
-                const saved = String((await $.store.get('glorpLook')) ?? '')
+                // glorp and Holmes come back in the look you last picked for them
+                const saved = String((await $.store.get(lookKey(nextBuddy.name))) ?? '')
                 const look = nextBuddy.looks.includes(saved) ? saved : nextBuddy.looks[0]!
                 const nextVariant = lookIndex(look)
                 await update($, variant, () => nextVariant)
                 await $.store.set('variant', nextVariant)
-                await say($, 'happy', pick((await lines($)).hello))
+                await greet($, 'happy')
               }}
             />
             {buddy.looks.length > 1 ? <Text key="gap"> </Text> : null}
@@ -1398,19 +1310,34 @@ export const register: Register = on => {
                 hotkey="s"
                 plain
                 onPress={async () => {
-                  const looks = buddyOf(VARIANTS[(await read($, variant)) % VARIANTS.length]?.name ?? '').looks
-                  const at = looks.indexOf(VARIANTS[(await read($, variant)) % VARIANTS.length]?.name ?? '')
-                  const look = looks[(at + 1) % looks.length]!
+                  const shown = buddyOf(await shownLook($))
+                  const at = shown.looks.indexOf(await shownLook($))
+                  const look = shown.looks[(at + 1) % shown.looks.length]!
                   const nextVariant = lookIndex(look)
                   await update($, variant, () => nextVariant)
                   await $.store.set('variant', nextVariant)
-                  await $.store.set('glorpLook', look)
+                  await $.store.set(lookKey(shown.name), look)
                   const isSmol = look === 'smol'
                   await say(
                     $,
                     isSmol ? 'sad' : 'happy',
                     pick(isSmol ? ['guh.', 'guhhh', 'smol. tired. guh.'] : (await lines($)).restyle),
                   )
+                }}
+              />
+            ) : null}
+            {isHolmes(v.name) ? <Text key="gap2"> </Text> : null}
+            {isHolmes(v.name) ? (
+              <Button
+                key="colours"
+                label={`colours: ${SCHEME_LABEL[HOLMES_SCHEMES[schemeAt % HOLMES_SCHEMES.length]!]}`}
+                hotkey="c"
+                plain
+                onPress={async () => {
+                  await update($, scheme, i => (i + 1) % HOLMES_SCHEMES.length)
+                  const name = HOLMES_SCHEMES[(await read($, scheme)) % HOLMES_SCHEMES.length]!
+                  await $.store.set('holmesScheme', name)
+                  await say($, 'happy', HOLMES_SCHEME_LINES[name] ?? '')
                 }}
               />
             ) : null}
