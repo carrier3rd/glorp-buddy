@@ -71,14 +71,24 @@ test('the lasso swaps between two places while it spins and is the ad loop held 
   expect(loop(at('think', 0)).replace(/T/g, '.').split('/').slice(1).join('/')).toBe(DUDER_AD_ART.slice(0, 9).join('/'))
 })
 
-test('his legs scuttle while he works, he jumps when happy, and he flies when a push lands', () => {
-  const g = (mood: Mood, q: number, act?: string) =>
-    duderGrid({ mood, line: '', blink: false, since: 0, shown: 0, frame: q >> 1, sub: q % 2, act }, 'crab').map(r => r.join('')).join('/')
-  expect(new Set([0, 2, 4, 6].map(q => g('code', q, 'bash'))).size).toBe(2)
-  expect(g('happy', 2, 'done')).toContain('G')
-  expect(g('happy', 0, 'done')).not.toContain('G')
-  expect(g('happy', 0, 'pushed')).toContain('X')
-  expect(new Set([0, 2, 4, 6].map(q => g('happy', q, 'pushed'))).size).toBe(4)
+test('his arms move: a wave hello, both up when happy, tapping while busy; and he flies when a push lands', () => {
+  const g = (look: 'duder' | 'crab', mood: Mood, frame: number, act?: string) =>
+    duderGrid({ mood, line: '', blink: false, since: 0, shown: 0, frame, act }, look)
+  const left = (grid: string[][]) => grid.slice(18, 25).map(r => r.slice(0, 4).join('')).join('/')
+  const right = (grid: string[][]) => grid.slice(18, 25).map(r => r.slice(20, 24).join('')).join('/')
+  const adLeft = left(g('duder', 'think', 0)), adRight = right(g('duder', 'think', 0))
+  // a wave: the left arm up on one frame, as the ad drew it on the next
+  expect(left(g('duder', 'idle', 0, 'hello'))).not.toBe(adLeft)
+  expect(left(g('duder', 'idle', 1, 'hello'))).toBe(adLeft)
+  expect(left(g('duder', 'happy', 0, 'done'))).toBe(left(g('duder', 'idle', 0, 'hello')))
+  expect(new Set([0, 1].map(fr => left(g('duder', 'code', fr, 'bash')))).size).toBe(2)
+  // the duder's right arm holds the rope and never moves; the crab's can drop
+  for (const mood of ['idle', 'code', 'happy', 'sad', 'sleep', 'read'] as Mood[])
+    for (let fr = 0; fr < 8; fr++) expect(right(g('duder', mood, fr))).toBe(adRight)
+  expect(right(g('crab', 'sad', 0))).not.toBe(adRight)
+  // flying
+  expect(g('crab', 'happy', 0, 'pushed').flat()).toContain('X')
+  expect(new Set([0, 1, 2, 3].map(fr => JSON.stringify(g('crab', 'happy', fr, 'pushed')))).size).toBe(4)
 })
 
 test('every mood moves', () => {
