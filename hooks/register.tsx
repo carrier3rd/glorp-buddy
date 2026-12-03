@@ -4,7 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Face, Mood } from '../types'
 import { toHalfBlocks, toSextants, type Cell } from './cells'
 import { drawHolmes, HOLMES_LOOKS, HOLMES_SCHEMES, SCHEME_LABEL, type HolmesLook } from './holmes'
-import { drawDuder, DUDER_LOOKS, type DuderLook } from './duder'
+import { drawDuder, DUDER_LOOKS, NATIVE_HALF_LOOKS, type DuderLook } from './duder'
 
 const face = atom({ plugin: 'glorp', key: 'face' } as const, {
   mood: 'idle',
@@ -1190,10 +1190,13 @@ async function tick($: EngineInterface, n: number) {
   const shownName = VARIANTS[(await read($, variant)) % VARIANTS.length]?.name ?? ''
   const isHalf = n % 4 === 2 && shownName === 'dggL'
   if (isHalf && !isTyping) return void (await update($, face, g => ({ ...g, sub: 1 })))
+  // the app crab (0.23.0) moves on every 125ms tick: sub counts the ticks within the frame
+  if (shownName === 'app' && n % 4 !== 0 && !isTyping) return void (await update($, face, g => ({ ...g, sub: n % 4 })))
   if (!isTyping && !isFrame && !isHalf) return
 
   let next: Face = isTyping ? { ...f, shown: Math.min(f.line.length, f.shown + 2) } : f
   if (isHalf) next = { ...next, sub: 1 }
+  if (shownName === 'app' && n % 4 !== 0) next = { ...next, sub: n % 4 }
   if (isFrame) {
     // the counter wraps after ~5 days, so Mogo's spin never jumps in a normal session
     next = { ...next, frame: (f.frame + 1) % 960_000, sub: 0, blink: !f.blink && Math.random() < 0.15 }
@@ -1286,7 +1289,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="row">
         <Box flexDirection="column">
-          {(e.surface === 'terminal' ? art : toHalfBlocks(art)).map((cells, i) => (
+          {(e.surface === 'terminal' || NATIVE_HALF_LOOKS.includes(v.name) ? art : toHalfBlocks(art)).map((cells, i) => (
             <Text key={`a${i}`}>
               {cells.map((c, j) => (
                 <Text key={`c${j}`} color={c.color} backgroundColor={c.bg}>

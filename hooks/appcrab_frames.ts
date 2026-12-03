@@ -1,0 +1,28 @@
+// The crab from the Claude app (owner's GIF, Dec 3 2026), copied pixel for pixel: 36 frames, 19 different,
+// resampled on the GIF's own 10.6-pixel grid. 17 x 12 pixels; '.' is empty. Colours: O body, S his shaded
+// side, E eyes, D the grey stick, B a lit edge. APP_SEQ plays them in order, each for APP_TICKS[i] 125ms ticks
+// (the GIF's own timings rounded to the 125ms clock, never less than one).
+export const APP_FRAMES: string[][] = [
+  ['.................', '.................', '.................', '.................', '..OOOOOOOO.......', '..OEOOOOEO.......', 'OOOOOOOOOOOO.....', 'OOOOOOOOOOOO.....', '..OOOOOOOO.......', '..OOOOOOOO.......', '..O.O..O.O.......', '..O.O..O.O.......'],
+  ['.................', '.................', '.................', '.................', '..OOOOOOOO.......', 'OOOOOOOOOO.......', 'OOOOOOOOEO.......', '..OOOOOOOOOO.....', '..OOOOOOOOOO.....', '..OOOOOOOO.......', '..O.O..O.O.......', '..O.O..O.O.......'],
+  ['.................', '.................', '.................', '.................', '..OOOOOOOO.......', 'OOOOOOOOOO.......', 'OOOOOOOOEO.......', '..OOOOOOOO.......', '..OOOOOOOOOO.....', '..OOOOOOOOO......', '..O.O..O.O.......', '..O.O..O.O.......'],
+  ['.................', '.................', '...........D.....', '............DD...', '..OOOOOOOO.DDD...', '..OEOOOOEOOO.....', 'OOOOOOOOOOOO.....', 'OOOOOOOOOOO......', '..OOOOOOOO.......', '..OOOOOOOO.......', '..O.O..O.O.......', '..O.O..O.O.......'],
+  ['.............D...', '.............D...', '.............D...', '..........OO.....', '..OOOOOOOOOO.....', '..OEOOOOEO.......', 'OOOOOOOOOO.......', 'OOOOOOOOOO.......', '..OOOOOOOO.......', '..OOOOOOOO.......', '..O.O..O.O.......', '..O.O..O.O.......'],
+  ['.................', '.................', '.................', '.................', '..OOOOOOOO.......', '..OEOOOOEO.....D.', 'OOOOOOOOOOO...DDD', 'OOOOOOOOOOODDDDD.', '..OOOOOOOOOO.....', '..OOOOOOOOOO.....', '..O.O..O.O.......', '..O.O..O.O.......'],
+  ['.................', '.................', '.................', '.................', '..OOOOOOOO.......', '..OEOOOOEO.......', 'OOOOOOOOOO.......', 'OOOOOOOOOO.......', '..OOOOOOOOOO.....', '..OOOOOOOOOO....D', '..O.O..O.O....DD.', '..O.O..O.O..DDD..'],
+  ['.................', '.................', '.................', '.................', '..OOOOOOOO.......', 'OOOEOOOOEO.......', 'OOOOOOOOOOOO.....', '..OOOOOOOOOO.....', '..OOOOOOOO.......', '..OOOOOOOO.......', '..O.O..O.O.....D.', '..O.O..O.O..DDD..'],
+  ['.................', '.................', '....OO...OO......', '..SSOOOOOOOO.....', '..SSOOOOOOOO.....', '..SSEOOOOEO......', '..SSOOOOOOO......', '..SSOOOOOOO......', '..SSOOOOOOO.....D', '..SSOOOOOOO....D.', '..SO.O..O.O...D..', '..SO.O..O.O......'],
+  ['.................', '.................', '.................', '.................', '...SSOOOOOO......', '...SSOOOOOOSO....', '...SSOEOOOESO....', '...SSOOOOOOSS....', '...SSOOOOOO......', '...SSOOOOOOOO...D', '...S.O..O.OOO.DD.', '..SS.O..O.O.DDD..'],
+  ['.................', '.................', '.................', '.................', '.................', '...SSOOOOOO......', '...SSOEOOOE......', '...SSOOOOOO......', '...SSOOOOOOOO...D', '...SSOOOOOOOO..D.', '...S.O..O.O...D..', '..SS.O..O.O......'],
+  ['.................', '.................', '.................', '.................', '.................', '...SSOOOOOO......', '...SSOEOOOE......', '...SSOOOOOOOO....', '...SSOOOOOOOO....', '...SSOOOOOO.....D', '...S.O..O.OSS.DD.', '..SS.O..O.O.DDD..'],
+  ['.................', '.................', '.................', '.................', '.................', '...SSOOOOOO......', '...SSOEOOOE......', '...SSOOOOOOSS....', '...SSOOOOOOOO....', '...SSOOOOOOOO...D', '...S.O..O.OOO.DD.', '..SS.O..O.O.DDD..'],
+  ['.................', '.................', '.................', '.................', '.................', '...SSOOOOOO......', '...SSOEOOOE......', '...SSOOOOOOOO....', '...SSOOOOOOOO....', '...SSOOOOOO.....D', '...S.O..O.OSS.DD.', '..SS.O..O.OOODD..'],
+  ['.................', '.................', '.................', '.................', '.................', '...SSOOOOOO......', '...SSOEOOOE......', '...SSOOOOOOSS....', '...SSOOOOOOOO....', '...SSOOOOOOOO...D', '...S.O..O.OOO.DD.', '..SS.O..O.OOODD..'],
+  ['.................', '.................', '.................', '.................', '..SSSOOOOOO......', '..SSSOOOOOOO.....', '..SSSOEOOSEOO....', '..SSSOOOOOOSO..D.', '..SSSOOOOOOO..D..', '..SSSOOOOOOOBD...', '...S.O..O.OOO....', '..SS.O..O.O......'],
+  ['.................', '.................', '.................', '.................', '..SOOOOOOO.......', '..SOEOOOOE.......', '.OOOOOOOOOOD.....', '.OOOOOOOOOOODD...', '..SSOOOOOOOOOD...', '..SOOOOOOO.......', '..S.O..O.O.......', '..S.O..O.O.......'],
+  ['.................', '.................', '.................', '.................', '..OOOOOOOO.......', 'OOOOOOOOOO.......', 'OOOEOOOOEO.......', '..OOOOOOOO.......', '..OOOOOOOOOO.....', '..OOOOOOOOO......', '..O.O..O.O.......', '..O.O..O.O.......'],
+  ['.................', '.................', '.................', '.................', '..OOOOOOOO.......', 'OOOOOOOOOO.......', 'OOOEOOOOEO.......', '..OOOOOOOO.......', '..OOOOOOOOO......', '..OOOOOOOOO......', '..O.O..O.O.......', '..O.O..O.O.......'],
+]
+export const APP_SEQ = [0, 1, 2, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 10, 11, 12, 10, 11, 12, 10, 11, 12, 10, 11, 12, 10, 13, 14, 15, 16, 17, 18, 0, 0]
+export const APP_TICKS = [3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+export const APP_PALETTE: Record<string, string> = { O: '#d87050', S: '#b86848', E: '#000000', D: '#888888', B: '#b87860' }
