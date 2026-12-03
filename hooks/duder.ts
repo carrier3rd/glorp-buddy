@@ -95,26 +95,46 @@ const MOODS: Record<Mood, { eyes: string[]; lasso: number }> = {
 // space the art leaves empty, or on whole characters of his body, so no character ever needs a third colour.
 // Grid rows are art rows + 1 (the padding row).
 
-// the lasso spinning: the ad's loop (art rows 0-8, x 20-33), then edge-on, then the ad's loop mirrored, then edge-on
-// again. The rope below the loop (art rows 9-16) is the ad's and never moves.
+// the lasso spinning (0.19.0, real frames at 4 a second): the ad's loop, then the loop turning away (narrower,
+// narrower, edge-on), opening again into the ad's loop mirrored, and back: 12 frames. The turning loops are drawn
+// as ellipses of shrinking width in the ad loop's place (art rows 0-8, x 20-33). The rope below (art rows 9-16) is
+// the ad's and never moves.
 const LOOP_ROWS = 9
 const LOOP_X0 = 20
-const EDGE_ON = [
-  '..............',
-  '..............',
-  '..............',
-  '...LLLLLLLL...',
-  '.LL........LL.',
-  '...LLLLLLLL...',
-  '......L.......',
-  '......L.......',
-  '......L.......',
-]
+const ring = (halfWidth: number): string[] => {
+  const rows = Array.from({ length: LOOP_ROWS }, () => Array<string>(14).fill('.'))
+  if (halfWidth === 0) for (let y = 0; y < 8; y++) rows[y]![6] = 'L'
+  else
+    for (let a = 0; a < 96; a++) {
+      const x = Math.round(6.5 + halfWidth * Math.cos((a * Math.PI) / 48))
+      const y = Math.round(3.5 + 3.5 * Math.sin((a * Math.PI) / 48))
+      rows[y]![x] = 'L'
+    }
+  rows[8]![6] = 'L' // down to the rope
+  return rows.map(r => r.join(''))
+}
+const AD_LOOP = (): string[] => DUDER_AD_ART.slice(0, LOOP_ROWS).map(row => row.slice(LOOP_X0))
+const SPIN = (): (string[] | null)[] => {
+  const [mid, thin, edge] = [ring(5), ring(2.5), ring(0)]
+  const mirrored = AD_LOOP().map(row => [...row].reverse().join(''))
+  return [null, mid, thin, edge, thin, mid, mirrored, mid, thin, edge, thin, mid] // null: the ad's own loop
+}
+let spinFrames: (string[] | null)[] | undefined
+
+// his four legs in the art: x of each (2 wide), art rows 27-30
+const LEGS = [4, 8, 14, 18]
 
 // reading and writing: an open book held in front of him (x 6-17, grid rows 24-26, whole characters of his body):
 // a blue cover (K) at the edges and spine, white pages (F), lines of ink (I)
 const BOOK = ['KFFFFKKFFFFK', 'KFIIFKKFIIFK', 'KFFFFKKFFFFK']
 const INK = [2, 3, 8, 9]
+// turning the page (real frames): the right page lifts, crosses the spine, lands; then a fresh page
+const FLIP = [
+  ['KFFFFKKFFFKK', 'KFIIFKKFFFKK', 'KFFFFKKFFFKK'],
+  ['KFFFFKKFKKKK', 'KFIIFKKFKKKK', 'KFFFFKKFKKKK'],
+  ['KFFFFFFKKKKK', 'KFFFFFFKKKKK', 'KFFFFFFKKKKK'],
+  ['KFFFFKKFFFFK', 'KFFFFKKFFFFK', 'KFFFFKKFFFFK'],
+]
 
 // thinking: a thought bubble top left, dots appearing in it one by one
 const BUBBLE = ['.TTTTTT.', 'T......T', 'T......T', 'T......T', '.TTTTTT.']
@@ -147,8 +167,16 @@ const CROSS = ['X...X', '.X.X.', '..X..', '.X.X.', 'X...X']
 const SPIRAL = ['.ZZZZZ.', 'Z.....Z', 'Z.ZZZ.Z', 'Z.Z.Z.Z', 'Z.Z...Z', 'Z..ZZZ.']
 // not allowed: a no-entry sign
 const NO_ENTRY = ['.XXX.', 'X...X', 'XXXXX', 'X...X', '.XXX.']
-// pushed: an arrow pointing up
-const ARROW = ['..C..', '.CCC.', 'CCCCC', '..C..', '..C..']
+// pushed: he flies, cape streaming (drawn for this mod; every part sits on whole characters). x 2-31, rows 9-20.
+const FLY_BODY = [
+  ...Array(3).fill('..........OOOOOOOOOOOOOOOOOOOO'), // rows 12-14: the body and his fist out in front
+  ...Array(3).fill('..........OOOOOOOOOOOOOOOO....'),
+  ...Array(3).fill('....OO..OOOOOOOOOOOOOOOOOO....'), // legs trailing behind
+] as string[]
+const CAPES = [
+  ['......XXXX', '....XXXXXX', '..XXXXXXXX', '.XXXXXXXXX', 'XXXXXXXXXX', 'XXXXXXXXXX', '.XXXXXXXXX', '...XXXXXXX', '.....XXXXX'],
+  ['......XXXX', '.....XXXXX', '...XXXXXXX', '..XXXXXXXX', '.XXXXXXXXX', 'XXXXXXXXXX', 'XXXXXXXXXX', '..XXXXXXXX', '....XXXXXX'],
+]
 // committed: a page with lines cut out of it
 const PAGE = ['FFFFFF', 'F....F', 'FFFFFF', 'F...FF', 'FFFFFF', 'F..FFF', 'FFFFFF']
 // happy: confetti falling in the empty corners; every piece keeps to its own column of characters
@@ -177,17 +205,32 @@ export const duderGrid = (f: Face, look: DuderLook): string[][] => {
   DUDER_AD_ART.forEach((row, y) => [...row].forEach((c, x) => (grid[y + PAD_TOP]![x] = c)))
   for (const [x, y, c] of FIX) grid[y + PAD_TOP]![x] = c
   const m = MOODS[f.mood]
+  const t = f.frame * 2 + (f.sub ?? 0) // quarter seconds
+  if (f.act === 'pushed') return flying(t)
   if (look === 'crab') {
     // hat and lasso off; the top of his head (art row 16, x 4-19), which the hat covered, filled in
     for (const row of grid) row.forEach((c, x) => (c === 'H' || c === 'B' || c === 'L') && (row[x] = '.'))
     for (let x = 4; x <= 19; x++) grid[16 + PAD_TOP]![x] = 'O'
   } else if (m.lasso) {
-    const step = (m.lasso === 2 ? f.frame : f.frame >> 1) % 4
-    if (step) {
-      const loop = DUDER_AD_ART.slice(0, LOOP_ROWS).map(row => row.slice(LOOP_X0))
+    spinFrames ??= SPIN()
+    const loop = spinFrames[(m.lasso === 2 ? t : t >> 1) % spinFrames.length]
+    if (loop) {
       for (let y = 0; y < LOOP_ROWS; y++) for (let x = LOOP_X0; x < W; x++) grid[y + PAD_TOP]![x] = '.'
-      stamp(step === 2 ? loop.map(row => [...row].reverse().join('')) : EDGE_ON, LOOP_X0, PAD_TOP)
+      stamp(loop, LOOP_X0, PAD_TOP)
     }
+  }
+  // his legs. Busy (editing, a shell command, an agent out): a scuttle, one pair of legs lifting, then the other.
+  // Happy: a tuck jump every 2 seconds, legs pulled up and his shadow on the ground. A lifted leg is the ad's leg
+  // with its lower two pixels gone, which never adds a colour to a character.
+  const lift = (legs: number[]) => {
+    for (const i of legs) for (const y of [29, 30]) for (const dx of [0, 1]) grid[y + PAD_TOP]![LEGS[i]! + dx] = '.'
+  }
+  const busy = f.act === 'code' || f.act === 'bash' || f.act === 'agent' || (!f.act && f.mood === 'code')
+  if (busy && t % 4 === 0) lift([0, 2])
+  if (busy && t % 4 === 2) lift([1, 3])
+  if (f.mood === 'happy' && t % 8 >= 2 && t % 8 <= 4) {
+    lift([0, 1, 2, 3])
+    for (let x = 6; x <= 17; x++) grid[31 + PAD_TOP]![x] = 'G' // his shadow
   }
   const isBlink = f.blink && f.mood !== 'sleep' && f.mood !== 'happy' && f.mood !== 'love'
   const name = isBlink ? 'shut' : (m.eyes[f.frame % m.eyes.length] ?? 'idle')
@@ -202,7 +245,8 @@ export const duderGrid = (f: Face, look: DuderLook): string[][] => {
   const age = f.actAt === undefined ? 0 : (fr - f.actAt + 960_000) % 960_000
   const brief = f.act === 'hello' || f.act === 'wake' || f.act === 'done'
   const doing = f.act && f.act in POSES && !(brief && age >= 12) ? f.act : MOOD_POSE[f.mood]
-  if (doing) POSES[doing]!(stamp, fr)
+  const drop = look === 'crab' ? 9 : 0
+  if (doing) POSES[doing]!(stamp, fr, t, (rows, x0, y0) => stamp(rows, x0, y0 + drop))
   return grid
 }
 
@@ -219,15 +263,19 @@ const book = (written: number): string[] => {
   })
   return b.map(row => row.join(''))
 }
-const confetti = (stamp: Stamp, fr: number, topOnly = false) => {
-  for (const [x, y0, n, c] of CONFETTI) if (!topOnly || y0 < 6) stamp([c], x, y0 + ((fr * 2 + x) % n))
+const confetti = (stamp: Stamp, top: Stamp, fr: number, topOnly = false) => {
+  for (const [x, y0, n, c] of CONFETTI)
+    if (y0 < 6) top([c], x, y0 + ((fr * 2 + x) % n))
+    else if (!topOnly) stamp([c], x, y0 + ((fr * 2 + x) % n))
 }
 // Every pose is drawn top left (x 0-19, grid rows 0-5) or on his right (x 26-33, rows 18-32), where the ad's art is
 // empty in both looks, or on whole characters of his body (the book), and uses one colour of its own per character.
-const POSES: Record<string, (stamp: Stamp, fr: number) => void> = {
+// `top` stamps the things that float over his head: at the top for the duder (above the hat), three characters
+// lower for the crab, who has no hat, so they sit just over him (0.19.0: the owner found them far too high).
+const POSES: Record<string, (stamp: Stamp, fr: number, t: number, top: Stamp) => void> = {
   // hello: a "HI" speech bubble pops up top left
-  hello: (stamp, fr) => {
-    if (fr % 8 !== 7) stamp(HI, 1, 0)
+  hello: (_s, fr, _t, top) => {
+    if (fr % 8 !== 7) top(HI, 1, 0)
   },
   // waking up: a mug on his right, steam curling off it
   wake: (stamp, fr) => {
@@ -236,15 +284,15 @@ const POSES: Record<string, (stamp: Stamp, fr: number) => void> = {
     stamp(['F'], 31 - (fr % 2), 24 - ((fr + 1) % 3))
   },
   // thinking: a thought bubble top left, dots appearing in it one by one
-  think: (stamp, fr) => {
-    stamp(BUBBLE, 1, 0)
-    for (let i = 0; i < fr % 4; i++) stamp(['T'], 3 + 2 * i, 2)
-    stamp(['T'], 10, 5)
+  think: (_s, fr, _t, top) => {
+    top(BUBBLE, 1, 0)
+    for (let i = 0; i < fr % 4; i++) top(['T'], 3 + 2 * i, 2)
+    top(['T'], 10, 5)
   },
-  // reading: an open book held in front of him; he turns the page every 3s
-  read: (stamp, fr) => stamp(book(fr % 6 === 5 ? 0 : INK.length), 6, 24),
-  // writing: the lines fill in a pixel a frame, then a fresh page
-  code: (stamp, fr) => stamp(book(fr % (INK.length + 2)), 6, 24),
+  // reading: an open book held in front of him; every 4 seconds he turns the page, frame by frame
+  read: (stamp, _fr, t) => stamp(t % 16 >= 12 ? FLIP[t % 16 - 12]! : book(INK.length), 6, 24),
+  // writing: the lines fill in a pixel at a time, then the page turns
+  code: (stamp, _fr, t) => stamp(t % 16 >= 12 ? FLIP[t % 16 - 12]! : book(Math.min(INK.length, (t % 16) >> 1)), 6, 24),
   // a shell command: a little terminal on his right, the cursor blinking after the prompt
   bash: (stamp, fr) => stamp(fr % 2 ? TERMINAL.map(r => r.replace('..KK', 'KKKK')) : TERMINAL, 26, 19),
   // searching the web: a magnifying glass sweeping left and right
@@ -254,17 +302,17 @@ const POSES: Record<string, (stamp: Stamp, fr: number) => void> = {
   // tests running: a lightning bolt flickering between two places on his right
   test: (stamp, fr) => stamp(BOLT, fr % 2 ? 29 : 27, fr % 2 ? 25 : 19),
   // tests pass: a green tick draws itself, confetti overhead
-  testPass: (stamp, fr) => {
+  testPass: (stamp, fr, _t, top) => {
     stamp(TICK.map((r, y) => [...r].map((c, x) => (x < 2 + (fr % 6) * 2 || fr % 6 > 2 ? c : '.')).join('')), 26, 20)
-    confetti(stamp, fr, true)
+    confetti(stamp, top, fr, true)
   },
   // tests fail: a red cross flashing, and the rain cloud
-  testFail: (stamp, fr) => {
+  testFail: (stamp, fr, t, top) => {
     if (fr % 4 !== 3) stamp(CROSS, 27, 20)
-    POSES.rain!(stamp, fr)
+    POSES.rain!(stamp, fr, t, top)
   },
   // an error: a spiral turning over his head
-  error: (stamp, fr) => stamp(fr % 2 ? SPIRAL.map(r => [...r].reverse().join('')) : SPIRAL, 2, 0),
+  error: (_s, fr, _t, top) => top(fr % 2 ? SPIRAL.map(r => [...r].reverse().join('')) : SPIRAL, 2, 0),
   // not allowed: a no-entry sign
   denied: (stamp, fr) => {
     if (fr % 6 !== 5) stamp(NO_ENTRY, 27, 20)
@@ -274,33 +322,45 @@ const POSES: Record<string, (stamp: Stamp, fr: number) => void> = {
     stamp(BANG, 28, 18)
     if (fr % 2 === 0) stamp(BANG, 31, 22)
   },
-  // pushed: an arrow rising on his right, sparkles overhead
-  pushed: (stamp, fr) => {
-    stamp(ARROW, 27, 28 - ((fr * 2) % 12))
-    stamp(fr % 2 ? ['.S.', 'SSS', '.S.'] : ['S'], fr % 2 ? 4 : 5, fr % 2 ? 1 : 2)
-    stamp(fr % 2 ? ['S'] : ['.S.', 'SSS', '.S.'], fr % 2 ? 13 : 12, fr % 2 ? 2 : 1)
-  },
+  // pushed: he flies (see flying)
+  pushed: () => {},
   // committed: a page on his right, its lines writing themselves, then stamped
   committed: (stamp, fr) => stamp(PAGE.map((r, y) => (y === 1 + 2 * (fr % 3) && fr % 6 < 3 ? 'FFFFFF' : r)), 27, 20),
   // done (and plain happy): confetti falling in the empty corners
-  done: (stamp, fr) => confetti(stamp, fr),
+  done: (stamp, fr, _t, top) => confetti(stamp, top, fr),
   // sad: a rain cloud top left, drops falling
-  rain: (stamp, fr) => {
-    stamp(CLOUD, 1, 1)
-    for (const [x, k] of [[2, 0], [5, 3]] as const) stamp(['U'], x, 6 + ((fr * 2 + k) % 6))
+  rain: (_s, fr, _t, top) => {
+    top(CLOUD, 1, 1)
+    // two drops under its left end, where both looks have room
+    for (const [x, k] of [[1, 0], [3, 1]] as const) top(['U'], x, 6 + ((fr + k) % 2))
   },
   // asleep: a small z, then a big Z, top left
-  sleep: (stamp, fr) => {
-    if (fr % 4 === 1 || fr % 4 === 2) stamp(Z_SMALL, 2, 3)
-    if (fr % 4 >= 2) stamp(Z_BIG, 8, 0)
+  sleep: (_s, fr, _t, top) => {
+    if (fr % 4 === 1 || fr % 4 === 2) top(Z_SMALL, 2, 3)
+    if (fr % 4 >= 2) top(Z_BIG, 8, 0)
   },
   // petted: hearts floating up
-  pet: (stamp, fr) => {
+  pet: (stamp, fr, _t, top) => {
     stamp(HEART, 27, 29 - ((fr * 2) % 12))
     stamp(HEART, 30, 29 - ((fr * 2 + 6) % 12))
-    if (fr % 4 < 2) stamp(HEART, 3, 1)
+    if (fr % 4 < 2) top(HEART, 3, 1)
   },
 }
+// the flying pose: its own drawing, not the ad's. t counts quarter seconds.
+const flying = (t: number): string[][] => {
+  const grid = Array.from({ length: DUDER_H }, () => Array<string>(W).fill('.'))
+  const put = (rows: string[], x0: number, y0: number) =>
+    rows.forEach((row, dy) => [...row].forEach((c, dx) => c !== '.' && grid[y0 + dy]?.[x0 + dx] !== undefined && (grid[y0 + dy]![x0 + dx] = c)))
+  const bob = (t >> 1) % 2 ? 3 : 0 // up and down a character row
+  put(FLY_BODY, 2, 12 + bob)
+  put(CAPES[t % 2]!, 2, 9 + bob)
+  put(['EE', 'EE'], 20, 13 + bob)
+  put(['EE', 'EE'], 24, 13 + bob)
+  // speed lines streaming past, above and below him
+  for (const [y, k] of [[3, 0], [27, 5], [30, 11]] as const) put(['TTTT'], (40 - ((t * 4 + k * 3) % 40)) - 6, y)
+  return grid
+}
+
 export const DUDER_ACTS = Object.keys(POSES)
 
 export const duderPixels = (f: Face, look: DuderLook): (string | undefined)[][] =>
