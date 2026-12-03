@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import type { Face, Mood } from '../types'
 import { bitsOf } from '../hooks/cells'
-import { drawDuder, duderBleed, duderGrid, duderPixels, DUDER_ACTS, DUDER_AD_ART, DUDER_CYCLE, DUDER_LOOKS } from '../hooks/duder'
+import { drawDuder, duderBleed, duderGrid, duderPixels, DUDER_ACTS, DUDER_AD_ART, DUDER_CYCLE, DUDER_LOOKS, DUDER_SKY_CYCLE } from '../hooks/duder'
 
 const MOODS: Mood[] = ['idle', 'think', 'read', 'code', 'test', 'happy', 'sad', 'shock', 'sleep', 'love']
 
@@ -60,8 +60,9 @@ test('the duder look is the ad art, pixel for pixel, but for the two brim pixels
 
 test('the lasso swaps between two places while it spins and is the ad loop held still; the rope never moves', () => {
   const at = (mood: Mood, frame: number) => duderGrid({ mood, line: '', blink: false, since: 0, shown: 0, frame }, 'duder')
-  const loop = (g: string[][]) => g.slice(0, 10).map(r => r.join('')).join('/')
-  const rest = (g: string[][]) => g.slice(10).map(r => r.join('').replace(/E/g, 'O')).join('/')
+  const loop = (g: string[][]) => g.slice(0, 10).map(r => r.join('').replace(/M/g, '.')).join('/')
+  // the body below the loop, without the walking feet (art row 30) and the clouds
+  const rest = (g: string[][]) => g.slice(10, 31).map(r => r.join('').replace(/E/g, 'O').replace(/M/g, '.')).join('/')
   expect(new Set([0, 1, 2, 3].map(fr => loop(at('idle', fr)))).size).toBe(2)
   expect(loop(at('idle', 4))).toBe(loop(at('idle', 0)))
   expect(new Set([0, 1, 2, 3].map(fr => rest(at('idle', fr)))).size).toBe(1)
@@ -104,4 +105,28 @@ test('greetings and done show for six seconds, then he settles', () => {
   const plain = (frame: number) => JSON.stringify(duderGrid({ mood: 'idle', line: '', blink: false, since: 0, shown: 0, frame }, 'crab'))
   expect(g(4, 0)).not.toBe(plain(4))
   expect(g(12, 0)).toBe(plain(12))
+})
+
+test('he walks on the spot (two legs lift, then the other two) and stands still asleep or sad', () => {
+  const at = (mood: Mood, frame: number) => duderGrid({ mood, line: '', blink: false, since: 0, shown: 0, frame }, 'duder')
+  const feet = (g: string[][]) => g[31]!.slice(0, 22).join('')
+  expect(feet(at('idle', 0))).toBe('....OO..OO....OO..OO..')
+  expect(feet(at('idle', 1))).toBe('........OO........OO..')
+  expect(feet(at('idle', 2))).toBe(feet(at('idle', 0)))
+  expect(feet(at('idle', 3))).toBe('....OO........OO......')
+  for (let fr = 0; fr < 4; fr++) expect(feet(at('sleep', fr))).toBe(feet(at('idle', 0)))
+})
+
+test('two clouds drift past behind him and never share a character with anything else', () => {
+  const at = (frame: number, look: (typeof DUDER_LOOKS)[number], mood: Mood = 'idle') =>
+    duderGrid({ mood, line: '', blink: false, since: 0, shown: 0, frame }, look)
+  const sky = (g: string[][]) => g.slice(0, 6).map(r => r.join('').replace(/[^M]/g, '.')).join('/')
+  expect(sky(at(0, 'crab'))).not.toBe(sky(at(3, 'crab')))
+  expect(at(5, 'crab').flat().filter(c => c === 'M').length).toBeGreaterThan(10)
+  for (const look of DUDER_LOOKS)
+    for (const mood of ['idle', 'think', 'sleep', 'happy', 'code'] as Mood[])
+      for (let frame = 0; frame < DUDER_SKY_CYCLE; frame++) {
+        const f = { mood, line: '', blink: false, since: 0, shown: 0, frame }
+        expect(duderBleed(f, look)).toEqual([])
+      }
 })
