@@ -49,60 +49,88 @@ def ball(cv, cx, cy, spin):
 
 
 def draw(t):
-    P.W, P.H = SW, SH                              # crab_px's helpers clip to the current canvas
+    """v3 (owner: the reference's magic is the SHADING and the brow deforming as he turns in 3D). A turn value
+    tau in [-1, 1] follows the ball (+1 = facing his right). As he turns: the back side darkens (a shade column, its
+    nub and its legs), the top edge steps down on the back side (the brow), the front nub rides up to eye level and
+    the back nub drops, and the eyes slide toward the front. Body edges sit on the 5-pixel tile grid so the shade
+    column never shares a tile with a third colour."""
+    P.W, P.H = SW, SH
     cv = np.zeros((SH, SW), np.uint8)
     cx = SW // 2
     feet = SH - 2
-    kick = bump(t, 0.0, 0.10)                      # right foot out at t = 0
-    wind = bump(t, 0.92, 0.05)                     # wind-up just before
-    knee = bump(t, 0.5, 0.12)                      # left knee up at t = 0.5
+    kick = bump(t, 0.0, 0.10)
+    wind = bump(t, 0.92, 0.05)
+    knee = bump(t, 0.5, 0.12)
     squash = -2 if (bump(t, 0.95, 0.04) > 0.5 or bump(t, 0.45, 0.04) > 0.5) else 0
     leg_h = 8 + (squash // 2)
     body_bot = feet - leg_h
     body_top = body_bot - 24 - squash
-    lean = 0                                       # v2: no lean (at this size it read as sliding; owner: 'whacky')
-    bx0, bx1 = cx - 16 + lean, cx + 16 + lean
-    # legs: the two middle ones stay planted; the outer right kicks, the outer left lifts its knee
-    for lx in (bx0 + 9, bx1 - 13):
-        P.rrect(cv, lx, body_bot - 2, lx + 4, feet, BODY)
-    hipR = (bx1 - 3, body_bot - 1)
-    ang = math.radians(-65 * kick + 20 * wind)     # 0 = straight down; negative swings out to his right
-    L = feet - 2 - hipR[1]
-    footR = (round(hipR[0] - L * math.sin(ang)), round(hipR[1] + L * math.cos(ang)))
-    thick(cv, hipR, footR)                         # a stiff leg: same length at every angle
-    hipL = (bx0 + 3, body_bot)
-    kneeL = (round(bx0 + 3 - 12 * knee), round(body_bot + 4 - 6 * knee))     # thigh swings out level
-    footL = (round(bx0 + 3 - 12 * knee), round(feet - 2 - 5 * knee))         # shin hangs from the knee
-    thick(cv, hipL, kneeL); thick(cv, kneeL, footL)
-    P.rrect(cv, bx0, body_top, bx1, body_bot, BODY, r=4)
-    # nubs: the one on the ball's side tucks down out of its path, the other lifts for balance
-    for side, lift in ((-1, round(6 * kick - 2 * knee)), (1, round(-2 * kick + 6 * knee))):
-        ax0 = bx0 - 7 if side < 0 else bx1 - 1
-        ay = body_top + 8 - lift
-        P.rrect(cv, ax0, ay, ax0 + 8, ay + 8, BODY, r=3)
-    # ball: right foot -> over his head -> left knee -> back
-    S = (cx + 26, feet - 13)                       # at the kicking foot's reach
-    E = (cx - 28, feet - 8 - 2 - 7)                # resting on the raised left thigh
+    bx0, bx1 = cx - 15, cx + 15                    # 35..65 on a 100-wide canvas: on the tile grid
+    # ball path first (the turn follows it)
+    S = (cx + 26, feet - 13)
+    E = (cx - 28, feet - 8 - 2 - 7)
     if t < 0.5:
         u, a, b = t / 0.5, S, E
     else:
         u, a, b = (t - 0.5) / 0.5, E, S
-    x = a[0] + (b[0] - a[0]) * u                   # steady sideways speed, like a real ball
+    x = a[0] + (b[0] - a[0]) * u
     base = a[1] + (b[1] - a[1]) * u
-    apex = body_top - 40                           # high enough that the ball clears his nubs on the way up and down
-    lift = (min(a[1], b[1]) - apex) * 4 * u * (1 - u)
-    y = base - lift
+    apex = body_top - 40
+    y = base - (min(a[1], b[1]) - apex) * 4 * u * (1 - u)
+    tau = max(-1.0, min(1.0, (x - cx) / 24))
+    tau = math.copysign(smooth(abs(tau)), tau)
+    turn = abs(tau)
+    back = -1 if tau >= 0 else 1                   # the side turned away from us
+    SHADE = 2
+    def side_col(side, c_front, c_back):
+        return c_back if (side == back and turn > 0.25) else c_front
+    # middle legs (the shade column below darkens whatever falls in it, outer leg included)
+    for lx in (bx0 + 9, bx1 - 13):
+        P.rrect(cv, lx, body_bot - 2, lx + 4, feet, BODY)
+    hipR = (bx1 - 3, body_bot - 1)
+    ang = math.radians(-65 * kick + 20 * wind)
+    L = feet - 2 - hipR[1]
+    footR = (round(hipR[0] - L * math.sin(ang)), round(hipR[1] + L * math.cos(ang)))
+    thick(cv, hipR, footR)
+    hipL = (bx0 + 3, body_bot)
+    kneeL = (round(bx0 + 3 - 12 * knee), round(body_bot + 4 - 6 * knee))
+    footL = (round(bx0 + 3 - 12 * knee), round(feet - 2 - 5 * knee))
+    thick(cv, hipL, kneeL); thick(cv, kneeL, footL)
+    # body with the brow step: the top rows pull in on the back side as he turns
+    P.rrect(cv, bx0, body_top, bx1, body_bot, BODY, r=4)
+    brow = round(7 * turn)
+    if brow:
+        if back < 0:
+            cv[body_top:body_top + 4, bx0:bx0 + brow] = 0
+        else:
+            cv[body_top:body_top + 4, bx1 - brow:bx1] = 0
+    # the shade column on the back side (exactly one tile column wide)
+    if turn > 0.25:
+        sx0 = bx0 if back < 0 else bx1 - 5
+        col = cv[body_top:feet + 1, sx0:sx0 + 5]
+        col[col == BODY] = SHADE
+    # nubs: the front one rides up toward eye level, the back one drops and is shaded
+    for side in (-1, 1):
+        front = (side != back)
+        dy = (-6 if front else 4) * turn
+        dy += (-2 * kick if side > 0 else 0) + (-2 * knee if side < 0 else 0)
+        ax0 = bx0 - 7 if side < 0 else bx1 - 1
+        ay = round(body_top + 8 + dy)
+        P.rrect(cv, ax0, ay, ax0 + 8, ay + 8, side_col(side, BODY, SHADE), r=3)
     ball(cv, round(x), round(y), spin=2 * t)
-    # eyes follow the ball
-    look_x = max(-2, min(2, round((x - cx) / 10)))
+    # eyes slide toward the front; the back eye narrows when turned far
+    shift = round(4 * tau)
     look_up = 2 if y < body_top - 6 else (1 if y < body_top + 4 else 0)
     blink = abs(t - 0.27) < 0.02
-    for ex in (cx - 9 + lean, cx + 5 + lean):
-        ey = body_top + 6 - look_up
+    for k, ex in enumerate((cx - 9, cx + 5)):
+        is_back = (k == 0 and back < 0) or (k == 1 and back > 0)
+        w = 3 if (is_back and turn > 0.6) else 4
+        exs = ex + shift + (1 if (is_back and back < 0 and w == 3) else 0)
+        ey = body_top + 6 - look_up + (1 if brow >= 4 else 0)
         if blink:
-            cv[ey + 3:ey + 4, ex + look_x:ex + look_x + 4] = DARK
+            cv[ey + 3:ey + 4, exs:exs + w] = DARK
         else:
-            P.rrect(cv, ex + look_x, ey, ex + look_x + 4, ey + 6, DARK, r=1)
+            P.rrect(cv, exs, ey, exs + w, ey + 6, DARK, r=1)
     return cv
 
 
@@ -134,7 +162,7 @@ def tiles_of(imgs, shapes, glyph_of):
 
 def build(out_dir):
     os.makedirs(out_dir, exist_ok=True)
-    R.FAMILY, R.BASE = "GlorpTiles14", 0xE200
+    R.FAMILY, R.BASE = "GlorpTiles15", 0xE400
     shapes, glyph_of = [], {}
     P.W, P.H = 60, 100
     keepy = [P.draw(i / 24) for i in range(24)]
