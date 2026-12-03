@@ -52,16 +52,14 @@ def build(out_dir):
     h, w = len(frames[0]) * SCALE, len(frames[0][0]) * SCALE
     W = -(-(w + 4) // R.TW) * R.TW
     H = -(-(h + 9) // R.TH) * R.TH
-    best = None
-    for ox in range(0, W - w + 1):
-        for oy in range(0, H - h + 1):
-            n = sum(three_colour_tiles(raster(f, ox, oy, W, H)) for f in frames)
-            if best is None or n < best[0]:
-                best = (n, ox, oy)
-    n, ox, oy = best
+    # chosen with tile_check.py (Dec 3): no ball pixel lost, 20 background pixels lost over 39 frames; where a tile
+    # holds three colours the body orange gives way first (the dark shading widens a little instead of vanishing)
+    R.WEIGHT = {3: 8.0, 4: 10.0, 0: 3.0, 2: 1.0, 1: 0.5}
+    ox, oy = 0, 6
+    n = sum(three_colour_tiles(raster(frames[i], ox, oy, W, H)) for i in seq)
     # the reference's own colours
     R.PALETTE.update({1: (208, 106, 75), 2: (181, 92, 65), 4: (255, 255, 255)})
-    R.FAMILY, R.BASE = "GlorpTiles16", 0xE600
+    R.FAMILY, R.BASE = "GlorpTiles17", 0xE800
     shapes, glyph_of = [], {}
     P.W, P.H = 60, 100
     keepy = [P.draw(i / 24) for i in range(24)]

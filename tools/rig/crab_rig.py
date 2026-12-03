@@ -27,6 +27,7 @@ BASE = 0xE800            # each build numbers its tiles from its own base, so a 
 PALETTE = {0: (12, 12, 12), 1: (217, 119, 87), 2: (176, 86, 60), 3: (12, 12, 12), 4: (245, 242, 235)}  # eyes = Windows Terminal's black
 NAMES = {0: "empty", 1: "body", 2: "shade", 3: "dark", 4: "white"}
 BGRGB = (12, 12, 12)     # what "empty" looks like, for colour error only
+WEIGHT = {3: 8.0}        # importance of keeping each colour in a crowded tile (3 = eyes)
 
 
 @dataclass
@@ -102,7 +103,7 @@ def tile_two_colours(t):
         c = present[0]
         return np.zeros_like(t, bool), c, c, 0.0
     best = None
-    w = np.where(t.ravel() == 3, 8.0, 1.0)       # eyes matter most: losing one costs 8 times more
+    w = np.array([WEIGHT.get(int(c), 1.0) for c in t.ravel()])   # per-colour importance (eyes 8; ball may be raised)
     for i, a in enumerate(present):
         for b in present[i + 1:]:
             da = ((np.stack([rgb(c) for c in t.ravel()]) - rgb(a)) ** 2).sum(-1)
