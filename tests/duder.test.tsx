@@ -2,8 +2,9 @@ import { expect, test } from 'claude-code/testing'
 
 import type { Face, Mood } from '../types'
 import { bitsOf } from '../hooks/cells'
-import { appFrameAt, drawAppCrab, drawDuder, duderBleed, duderGrid, duderPixels, DUDER_ACTS, DUDER_AD_ART, DUDER_CYCLE, DUDER_LOOKS, DUDER_SKY_CYCLE, NATIVE_HALF_LOOKS } from '../hooks/duder'
+import { appFrameAt, drawAppCrab, drawSoccer, soccerFrameAt, drawDuder, duderBleed, duderGrid, duderPixels, DUDER_ACTS, DUDER_AD_ART, DUDER_CYCLE, DUDER_LOOKS, NATIVE_HALF_LOOKS } from '../hooks/duder'
 import { APP_FRAMES, APP_SEQ, APP_TICKS } from '../hooks/appcrab_frames'
+import { SOCCER_FRAMES, SOCCER_SEQ } from '../hooks/soccer_frames'
 
 const MOODS: Mood[] = ['idle', 'think', 'read', 'code', 'test', 'happy', 'sad', 'shock', 'sleep', 'love']
 
@@ -64,9 +65,8 @@ test('the duder look is the ad art, pixel for pixel, but for the two brim pixels
 
 test('the lasso swaps between two places while it spins and is the ad loop held still; the rope never moves', () => {
   const at = (mood: Mood, frame: number) => duderGrid({ mood, line: '', blink: false, since: 0, shown: 0, frame }, 'duder')
-  const loop = (g: string[][]) => g.slice(0, 10).map(r => r.join('').replace(/M/g, '.')).join('/')
-  // the body below the loop, without the walking feet (art row 30) and the clouds
-  const rest = (g: string[][]) => g.slice(10, 31).map(r => r.join('').replace(/E/g, 'O').replace(/M/g, '.')).join('/')
+  const loop = (g: string[][]) => g.slice(0, 10).map(r => r.join('')).join('/')
+  const rest = (g: string[][]) => g.slice(10).map(r => r.join('').replace(/E/g, 'O')).join('/')
   expect(new Set([0, 1, 2, 3].map(fr => loop(at('idle', fr)))).size).toBe(2)
   expect(loop(at('idle', 4))).toBe(loop(at('idle', 0)))
   expect(new Set([0, 1, 2, 3].map(fr => rest(at('idle', fr)))).size).toBe(1)
@@ -111,30 +111,6 @@ test('greetings and done show for six seconds, then he settles', () => {
   expect(g(12, 0)).toBe(plain(12))
 })
 
-test('he walks on the spot (two legs lift, then the other two) and stands still asleep or sad', () => {
-  const at = (mood: Mood, frame: number) => duderGrid({ mood, line: '', blink: false, since: 0, shown: 0, frame }, 'duder')
-  const feet = (g: string[][]) => g[31]!.slice(0, 22).join('')
-  expect(feet(at('idle', 0))).toBe('....OO..OO....OO..OO..')
-  expect(feet(at('idle', 1))).toBe('........OO........OO..')
-  expect(feet(at('idle', 2))).toBe(feet(at('idle', 0)))
-  expect(feet(at('idle', 3))).toBe('....OO........OO......')
-  for (let fr = 0; fr < 4; fr++) expect(feet(at('sleep', fr))).toBe(feet(at('idle', 0)))
-})
-
-test('two clouds drift past behind him and never share a character with anything else', () => {
-  const at = (frame: number, look: (typeof DUDER_LOOKS)[number], mood: Mood = 'idle') =>
-    duderGrid({ mood, line: '', blink: false, since: 0, shown: 0, frame }, look)
-  const sky = (g: string[][]) => g.slice(0, 6).map(r => r.join('').replace(/[^M]/g, '.')).join('/')
-  expect(sky(at(0, 'crab'))).not.toBe(sky(at(3, 'crab')))
-  expect(at(5, 'crab').flat().filter(c => c === 'M').length).toBeGreaterThan(10)
-  for (const look of SEXTANT_LOOKS)
-    for (const mood of ['idle', 'think', 'sleep', 'happy', 'code'] as Mood[])
-      for (let frame = 0; frame < DUDER_SKY_CYCLE; frame++) {
-        const f = { mood, line: '', blink: false, since: 0, shown: 0, frame }
-        expect(duderBleed(f, look)).toEqual([])
-      }
-})
-
 test("the app crab plays the app's 36 frames, 17 x 12 pixels, each pixel two full blocks wide", () => {
   expect(APP_SEQ.length).toBe(36)
   expect(APP_TICKS.length).toBe(36)
@@ -154,4 +130,21 @@ test("the app crab plays the app's 36 frames, 17 x 12 pixels, each pixel two ful
   const total = APP_TICKS.reduce((a, b) => a + b, 0)
   expect(new Set(Array.from({ length: total }, (_, t) => appFrameAt(t))).size).toBe(APP_FRAMES.length)
   expect(drawDuder(face(5), 'app')).toEqual(drawAppCrab(face(5)))
+})
+
+test("keepy-uppy: the desktop app's 13 frames, 33 x 22 pixels in half blocks, 375ms a frame", () => {
+  expect(SOCCER_SEQ.length).toBe(13)
+  for (const fr of SOCCER_FRAMES) {
+    expect(fr.length).toBe(22)
+    expect(new Set(fr.map(r => r.length))).toEqual(new Set([33]))
+  }
+  const face = (tick: number): Face => ({ mood: 'idle', line: '', blink: false, since: 0, shown: 0, frame: tick >> 2, sub: tick % 4 })
+  const art = drawSoccer(face(0))
+  expect(art.length).toBe(11)
+  expect(new Set(art.map(cells => cells.reduce((n, c) => n + c.ch.length, 0)))).toEqual(new Set([33]))
+  expect(soccerFrameAt(0)).toBe(soccerFrameAt(2))
+  expect(soccerFrameAt(3)).not.toBe(soccerFrameAt(0))
+  // the ball is somewhere in every frame but the last two (he holds it on his head off the top, then rests)
+  expect(SOCCER_FRAMES.slice(0, 11).every(fr => fr.join('').includes('W'))).toBe(true)
+  expect(drawDuder(face(7), 'soccer')).toEqual(drawSoccer(face(7)))
 })
