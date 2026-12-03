@@ -61,16 +61,14 @@ def draw(t):
         off = (-splay if i == 0 else splay if i == 3 else 0)
         rrect(cv, lx + off, body_bot - 2, lx + off + 4, feet, BODY)
     rrect(cv, bx0, body_top, bx1, body_bot, BODY, r=4)
-    # claws: raised at the bop, then relaxing; a dark pincer notch at the tip
+    # arm nubs: raised at the bop, then relaxing
     lift = round(6 * max(0.0, 1 - since / 0.25)) if since < 0.25 else 0
     if hit_in is not None and hit_in < 0.22:
         lift = -1                                 # tucked during the crouch
     ay = body_top + 8 - lift
     for side in (-1, 1):
         ax0 = bx0 - 7 if side < 0 else bx1 - 1
-        rrect(cv, ax0, ay, ax0 + 8, ay + 9, BODY, r=3)
-        nx = ax0 if side < 0 else ax0 + 5
-        cv[ay + 3:ay + 5, max(nx, 0):nx + 3] = 0   # pincer notch (open to the outside)
+        rrect(cv, ax0, ay, ax0 + 8, ay + 8, BODY, r=3)   # plain rounded nubs (owner, Dec 3: no pincers)
     # ball
     r = 6
     apex = 40
@@ -93,7 +91,7 @@ def draw(t):
 
 def build(out_dir, n=24):
     os.makedirs(out_dir, exist_ok=True)
-    R.FAMILY, R.BASE = "GlorpTiles11", 0xE900
+    R.FAMILY, R.BASE = "GlorpTiles12", 0xEA00
     shapes, glyph_of, frames, conflicts = [], {}, [], 0
     imgs = [draw(i / n) for i in range(n)]
     for img in imgs:
