@@ -19,10 +19,13 @@
 // marks, cross and no-entry sign, Z the z's and the spiral, Q the tick. F is also the mug and the page, K the terminal.
 import type { Face, Mood } from '../types'
 import { toSextants, type Cell } from './cells'
+import { APP_FRAMES, APP_PALETTE, APP_SEQ, APP_TICKS } from './appcrab_frames'
 
 // the duder (the ad's cowboy), the plain crab, and the crab in costume (0.21.0). New looks only ever go at the end,
 // so a saved look keeps its meaning.
-export const DUDER_LOOKS = ['duder', 'crab', 'wizard', 'hardhat', 'chef', 'pirate', 'santa', 'shades'] as const
+export const DUDER_LOOKS = ['duder', 'crab', 'wizard', 'hardhat', 'chef', 'pirate', 'santa', 'shades', 'app'] as const
+// looks drawn in square half-block pixels on every surface (not sextants): the app crab (0.23.0)
+export const NATIVE_HALF_LOOKS: readonly string[] = ['app']
 export type DuderLook = (typeof DUDER_LOOKS)[number]
 
 // the ad's art, exactly as resampled (34 x 31)
@@ -500,6 +503,38 @@ export const DUDER_CYCLE = 24
 export const DUDER_SKY_CYCLE = 90
 
 export const drawDuder = (f: Face, look: DuderLook): Cell[][] => {
+  if (look === 'app') return drawAppCrab(f)
   const px = duderPixels(f, look)
   return toSextants(W, DUDER_H, (x, y) => px[y]?.[x])
 }
+
+// ------------------------------------------------------------------ the app crab (0.23.0)
+// The crab from the Claude app, frame for frame (hooks/appcrab_frames.ts), at eight frames a second: the clock ticks
+// every 125ms and, while this look is shown, `sub` counts the ticks within the half-second frame (0-3). Drawn in
+// square pixels: each of his pixels is two characters wide and one tall (full blocks), so nothing ever shares a
+// character and no colour can bleed. He plays the app's own loop whatever the mood.
+export const APP_SCALE = 2
+const APP_TOTAL = APP_TICKS.reduce((a, b) => a + b, 0)
+export const appFrameAt = (tick: number): number => {
+  let t = ((tick % APP_TOTAL) + APP_TOTAL) % APP_TOTAL
+  for (let i = 0; i < APP_SEQ.length; i++) {
+    if (t < APP_TICKS[i]!) return APP_SEQ[i]!
+    t -= APP_TICKS[i]!
+  }
+  return APP_SEQ[0]!
+}
+export const drawAppCrab = (f: Face): Cell[][] => {
+  const art = APP_FRAMES[appFrameAt(4 * f.frame + (f.sub ?? 0))]!
+  return art.map(row => {
+    const cells: Cell[] = []
+    for (const c of row) {
+      const color = c === '.' ? undefined : APP_PALETTE[c]
+      const ch = (color ? '█' : ' ').repeat(APP_SCALE)
+      const last = cells[cells.length - 1]
+      if (last && last.color === color) last.ch += ch
+      else cells.push(color ? { ch, color } : { ch })
+    }
+    return cells
+  })
+}
+
