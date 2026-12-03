@@ -132,8 +132,8 @@ test("the app crab plays the app's 36 frames, 17 x 12 pixels, each pixel two ful
   expect(drawDuder(face(5), 'app')).toEqual(drawAppCrab(face(5)))
 })
 
-test("keepy-uppy: the desktop app's 13 frames, 33 x 22 pixels in half blocks, 375ms a frame", () => {
-  expect(SOCCER_SEQ.length).toBe(13)
+test("keepy-uppy: the desktop app's 13 frames with two in-betweens each, 33 x 22 pixels in half blocks, 125ms a frame", () => {
+  expect(SOCCER_SEQ.length).toBe(39)
   for (const fr of SOCCER_FRAMES) {
     expect(fr.length).toBe(22)
     expect(new Set(fr.map(r => r.length))).toEqual(new Set([33]))
@@ -142,9 +142,9 @@ test("keepy-uppy: the desktop app's 13 frames, 33 x 22 pixels in half blocks, 37
   const art = drawSoccer(face(0))
   expect(art.length).toBe(11)
   expect(new Set(art.map(cells => cells.reduce((n, c) => n + c.ch.length, 0)))).toEqual(new Set([33]))
-  expect(soccerFrameAt(0)).toBe(soccerFrameAt(2))
-  expect(soccerFrameAt(3)).not.toBe(soccerFrameAt(0))
-  // the ball is somewhere in every frame but the last two (he holds it on his head off the top, then rests)
-  expect(SOCCER_FRAMES.slice(0, 11).every(fr => fr.join('').includes('W'))).toBe(true)
+  // a new picture on every tick while the ball is in the air
+  for (let t = 0; t < 30; t++) expect(soccerFrameAt(t + 1)).not.toBe(soccerFrameAt(t))
+  // the app's own frames sit every third tick; the ball is in each of the first eleven
+  for (let k = 0; k < 11; k++) expect(SOCCER_FRAMES[soccerFrameAt(3 * k)]!.join('')).toContain('W')
   expect(drawDuder(face(7), 'soccer')).toEqual(drawSoccer(face(7)))
 })
