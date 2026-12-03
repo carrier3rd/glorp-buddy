@@ -8,6 +8,7 @@ import type { Face } from '../types'
 import type { Cell } from './cells'
 import { APP_FRAMES, APP_PALETTE, APP_SEQ, APP_TICKS } from './appcrab_frames'
 import { SOCCER_FRAMES, SOCCER_PALETTE, SOCCER_SEQ, SOCCER_TICKS } from './soccer_frames'
+import { IMAGE_FRAMES, IMAGE_INDEX } from './image_frames'
 
 // looks only ever go at the end, so a saved look keeps its meaning
 export const DUDER_LOOKS = ['app', 'soccer'] as const
@@ -76,3 +77,19 @@ export const drawSoccer = (f: Face): Cell[][] => {
   return rows
 }
 
+
+// ------------------------------------------------------------------ image mode (0.27.0)
+// Where the terminal draws real pictures (kitty, Ghostty, iTerm2 3.5+), the crab is one keyed `Image` of his own
+// frames as PNGs (hooks/image_frames.ts, made by tools/make_image_frames.py: each pixel 8 x 8, nearest neighbour,
+// transparent), about 14 columns wide, and the 125ms clock swaps its picture with `$.ui.blit` instead of drawing the
+// band again. Elsewhere (Windows Terminal) he stays in half blocks exactly as before. A terminal cell is about 1:2,
+// so the box keeps his shape: app 17 x 12 pixels in 14 x 5 cells, soccer 33 x 22 in 15 x 5.
+export const IMAGE_KEY = 'crab'
+export const IMAGE_BOX: Record<DuderLook, { columns: number; rows: number }> = {
+  app: { columns: 14, rows: 5 },
+  soccer: { columns: 15, rows: 5 },
+}
+// the PNG (base64) shown at a 125ms tick
+export const imageAt = (look: DuderLook, tick: number): string =>
+  look === 'soccer' ? IMAGE_FRAMES.soccer![IMAGE_INDEX.soccer![soccerFrameAt(tick)]!]!
+  : IMAGE_FRAMES.app![IMAGE_INDEX.app![appFrameAt(tick)]!]!
