@@ -429,7 +429,7 @@ const VARIANTS: Variant[] = [
   // Holmes's three looks (0.16.0), drawn by drawHolmes. They go last: the saved look is an index into this list, so
   // everyone else's keeps its meaning.
   ...HOLMES_LOOKS.map(name => ({ name, body: [], eyes: [], mouth: [0, 0] as [number, number] })),
-  // the duder, the Claude crab as a cowboy (0.17.0), drawn by drawDuder; last again, so saved looks keep their meaning
+  // the crab (0.17.0 as the cowboy duder; since 0.26.0 the two looks copied from the Claude apps), drawn by drawDuder
   ...DUDER_LOOKS.map(name => ({ name, body: [], eyes: [], mouth: [0, 0] as [number, number] })),
 ]
 const isHolmes = (name: string): name is HolmesLook => (HOLMES_LOOKS as readonly string[]).includes(name)
@@ -1125,31 +1125,31 @@ const HOLMES_SCHEME_LINES: Record<string, string> = {
   midnight: 'night shift. owls work best in the dark.',
 }
 
-// the duder: the Claude crab as a cowboy. Laid back, a lasso for every problem
-const DUDER: Lines = {
-  hello: ['howdy, partner.', 'well howdy. what are we wranglin\' today?', 'saddle up. let\'s code.', 'crab. cowboy crab.'],
-  wake: ['huh? i was just restin\' my eyes under the hat.', 'back in the saddle.'],
-  think: ['hmm. lemme chew on that.', 'reckon i know where this goes.', 'thinkin\' it over...', 'gimme a second, partner.'],
-  read: ['readin\' the trail.', 'checkin\' the brand on this file.', 'scoutin\' ahead...'],
-  code: ['wranglin\' some code.', 'yeehaw, editin\'.', 'roundin\' up the bugs.'],
-  agent: ['sendin\' a rider out.', 'callin\' in the posse.'],
-  web: ['ridin\' into town for news.', 'askin\' around the saloon.'],
-  test: ['let\'s see if it holds the rope.', 'testin\'. fingers crossed, claws crossed.'],
-  push: ['PUSHIN\' TO MAIN? that\'s a stampede, partner!', 'straight to prod?! hold yer horses!'],
-  bash: ['runnin\' a command.', 'pokin\' the terminal with a stick.', 'givin\' it a holler.'],
-  denied: ['fair enough. i\'ll leave that one be.'],
-  testFail: ['the rope slipped. let\'s try again.', 'red as a sunset. we\'ll fix it.'],
-  error: ['whoa there. that bucked.', 'well that ain\'t right.', 'thrown off the horse. dustin\' off.'],
-  testPass: ['all green. yeehaw!', 'roped and tied. tests pass.'],
-  pushed: ['shipped. ridin\' off into the sunset.'],
-  committed: ['branded and penned.'],
-  done: ['done, partner. what next?', 'that\'s a wrap.', 'trail\'s clear. your move.', 'yeehaw. all finished.'],
-  pet: ['aw shucks.', 'claws up. thank ya kindly.', 'heh. that tickles, partner.', 'mighty fine.'],
-  sleep: ['zzz... countin\' cattle... zzz'],
-  restyle: ['hat on, hat off. still a crab.', 'new look, same crab.', 'tippin\' my hat to ya.'],
+// the crab (0.26.0; was the cowboy duder): the Claude crab from the apps. Cheerful, a bit sporty
+const CRAB: Lines = {
+  hello: ['hi!', 'oh hey. ready when you are.', "back from the beach. let's go.", 'crab reporting for duty.'],
+  wake: ["huh? oh. i'm up.", 'stretching my claws. ok, go.'],
+  think: ['hmm...', 'thinking it through.', 'let me juggle that a sec.', 'one moment.'],
+  read: ['reading.', 'having a look.', 'scanning the file...'],
+  code: ['editing.', 'claws on the keyboard.', 'making the change.'],
+  agent: ['sending a helper.', 'calling in a friend.'],
+  web: ['looking it up.', 'checking the web.'],
+  test: ['running the tests.', 'fingers crossed. claws crossed.'],
+  push: ['pushing to main?! careful!', 'straight to prod? whoa.'],
+  bash: ['running a command.', 'poking the terminal.'],
+  denied: ['ok, leaving that one.'],
+  testFail: ['dropped the ball. trying again.', "red. we'll fix it."],
+  error: ['whoops.', "that didn't go right."],
+  testPass: ['all green!', 'goal! tests pass.'],
+  pushed: ['shipped.'],
+  committed: ['committed.'],
+  done: ['done. what next?', 'all finished.', 'your move.'],
+  pet: ['hehe.', 'aw, thanks.', 'that tickles.'],
+  sleep: ['zzz...'],
+  restyle: ['new look, same crab.', 'ta-da.'],
 }
 
-const LINES: Record<string, Lines> = { mogo: MOGO, holmes: HOLMES, claude: CLAUDE, dggL: DGGL, duder: DUDER }
+const LINES: Record<string, Lines> = { mogo: MOGO, holmes: HOLMES, claude: CLAUDE, dggL: DGGL, crab: CRAB }
 
 // the mascots: `b` switches between them; glorp and Holmes have several looks, which `s` cycles (the one last picked
 // is kept in the store as glorpLook / holmesLook), and Holmes has colour schemes, which `c` cycles (holmesScheme)
@@ -1159,7 +1159,7 @@ const BUDDIES: { name: string; looks: string[] }[] = [
   { name: 'holmes', looks: [...HOLMES_LOOKS] },
   { name: 'claude', looks: ['claude'] },
   { name: 'dggL', looks: ['dggL'] },
-  { name: 'duder', looks: [...DUDER_LOOKS] },
+  { name: 'crab', looks: [...DUDER_LOOKS] },
 ]
 const lookIndex = (name: string) => Math.max(0, VARIANTS.findIndex(v => v.name === name))
 const buddyOf = (look: string) => BUDDIES.find(b => b.looks.includes(look)) ?? BUDDIES[0]!
@@ -1213,8 +1213,8 @@ export const register: Register = on => {
     await update($, variant, () => (Number.isFinite(savedVariant) ? savedVariant : 0))
     const savedScheme = (HOLMES_SCHEMES as readonly string[]).indexOf(String((await $.store.get('holmesScheme')) ?? ''))
     await update($, scheme, () => Math.max(0, savedScheme))
-    // a new look is shown once, the first time it loads (0.4.0 claude, 0.5.0 dggL, 0.17.0 duder); `s` then cycles as usual
-    for (const [look, key] of [['claude', 'claudeIntro'], ['dggL', 'dgglIntro'], ['duder', 'duderIntro']] as const) {
+    // a new look is shown once, the first time it loads (0.4.0 claude, 0.5.0 dggL, 0.17.0 duder, 0.26.0 the crab); `s` then cycles as usual
+    for (const [look, key] of [['claude', 'claudeIntro'], ['dggL', 'dgglIntro'], ['app', 'crabIntro']] as const) {
       if (await $.store.get(key)) continue
       const at = VARIANTS.findIndex(v => v.name === look)
       await update($, variant, () => at)
