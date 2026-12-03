@@ -6,7 +6,7 @@ A lil green alien cat that lives in the band above your Claude Code prompt and r
 - Bounces and grins when tests pass, droops when they fail, panics with glowing eyes on `git push`
 - Glances around, blinks and breathes while idle; falls asleep (zZ) after 10 quiet minutes
 - Talks in a little typewriter speech bubble
-- Press `p` to pet it and `b` to switch buddy (glorp, mogo, holmes, claude, dggL). `s` cycles the looks of the buddies that have several (glorp's five: classic, chonk, antenna, derp, smol; Holmes's three: owl, horned, snowy), and `c` cycles Holmes's colour schemes; those buttons only show for the buddies they apply to. Your picks are kept between sessions
+- Press `p` to pet it and `b` to switch buddy (glorp, mogo, holmes, claude, dggL, duder). `s` cycles the looks of the buddies that have several (glorp's five: classic, chonk, antenna, derp, smol; Holmes's three: owl, horned, snowy; the duder's two: duder, crab), and `c` cycles Holmes's colour schemes; those buttons only show for the buddies they apply to. Your picks are kept between sessions
 
 ## Drawn in sextants
 
@@ -47,6 +47,19 @@ The claude look is the orange Claude spark: a ring of uneven rays that turns and
 ## dggL
 
 dggL as DGG drew it on r/place 2022 (before the Nordic union gave it a viking helmet): blue swoopy hair, cyan face, dot eyes, a big smile, pink blush, hugging an orange heart, pixel for pixel in r/place's flat palette. It blinks, hops on the beat, and its heart (redrawn with a one-pixel outline so it fits the grid) flashes pink when petted. It puts the heart down to type on a keyboard while Claude edits or runs commands, wears glasses while reading or searching, and pulls on a nightcap to sleep. Its face changes with the mood: it glances left and right and now and then talks while idle, looks up with a sideways "hmm" while thinking, eyes down at the keys while coding, ^ ^ eyes and an open grin (with a bounce) when happy, a frown and a rolling tear when sad, big eyes, an O mouth and a jump when shocked, and heart eyes when petted. dggL moves every 250ms rather than every 500ms, so it has in-between frames: a quick blink, a moment of taking it in as each mood begins (a squint before the happy grin, a blink before the shocked stare), a mouth that moves while its line types out, a tear that rolls down onto its jacket, faster typing, a snore, and a heart that swells and glows with each beat (a lub-dub every 4s at rest, faster when happy, pounding in love, racing when shocked). It talks like a friendly chatter.
+
+## The duder
+
+The Claude crab (the orange pixel mascot: a wide block of a body, little arms out to the sides, four legs in two pairs, two square eyes) as a cowboy, the way a Claude Code ad drew him: a brown hat with a dark band and a lasso held up beside it. He talks like a laid-back cowpoke.
+
+- Looks (`s`): **duder**, hat and lasso; **crab**, just the crab
+- Idle: the lasso spins, he breathes and glances about, and now and then winks. Thinking: eyes up, thought dots rising beside his head
+- Reading: an open book held in front, eyes moving along the lines. Coding: writing in the book a pixel at a time, the lasso spinning fast
+- Tests: eyes darting. Happy: arms (claws) up, confetti, the lasso spinning fast. Sad: eyes slanted down, lasso put away
+- Shocked: pinprick eyes and his hat pops up off his head. Asleep: the hat slides down over his eyes. Petted: heart eyes
+- The first time he loads he's shown once; after that `b` brings him round like the others
+
+Every mood and frame, in both looks, keeps each character to two colours (`tests/duder.test.tsx` checks all of them). A contact sheet of every mood is in `preview/duder-contact-sheet.png`.
 
 ## Install
 

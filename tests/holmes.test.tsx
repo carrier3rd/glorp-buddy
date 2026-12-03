@@ -77,7 +77,7 @@ const textOf = async (ui: { findAll: (q: { type: string }) => Promise<{ text: st
   (await ui.findAll({ type: 'Text' })).map(t => t.text ?? '').join('\n')
 
 test('b brings Holmes after Mogo; s cycles his looks, c his colours, both kept in the store', async ($, on) => {
-  const store = withStore(on, { claudeIntro: true, dgglIntro: true })
+  const store = withStore(on, { claudeIntro: true, dgglIntro: true, duderIntro: true })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   // the default buddy is still Mogo, with no style or colours buttons
@@ -104,14 +104,14 @@ test('b brings Holmes after Mogo; s cycles his looks, c his colours, both kept i
   expect(store.get('holmesScheme')).toBe('classic')
 
   // round the buddies and back: Holmes returns in the look last picked
-  for (let i = 0; i < 5; i++) await ui.press({ key: 'buddy' })
+  for (let i = 0; i < 6; i++) await ui.press({ key: 'buddy' })   // six buddies since the duder (0.17.0)
   expect((await ui.find({ key: 'style' }))?.props.label).toBe('style: horned')
   await ui.unmount()
 })
 
 test('a saved buddy and scheme load as they were', async ($, on) => {
   // variant 0 is Mogo; Holmes's looks were added at the end, so a saved index keeps its meaning
-  withStore(on, { claudeIntro: true, dgglIntro: true, variant: 0, holmesScheme: 'midnight' })
+  withStore(on, { claudeIntro: true, dgglIntro: true, duderIntro: true, variant: 0, holmesScheme: 'midnight' })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect((await ui.find({ key: 'buddy' }))?.props.label).toBe('buddy: mogo')
@@ -121,7 +121,7 @@ test('a saved buddy and scheme load as they were', async ($, on) => {
 })
 
 test('Holmes is drawn in half blocks in the apps', async ($, on) => {
-  withStore(on, { claudeIntro: true, dgglIntro: true, holmesIntro: true, variant: 8 })
+  withStore(on, { claudeIntro: true, dgglIntro: true, duderIntro: true, holmesIntro: true, variant: 8 })
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   for (const surface of ['desktop', 'vscode', 'mobile'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
@@ -134,7 +134,7 @@ test('Holmes is drawn in half blocks in the apps', async ($, on) => {
 })
 
 test('the band has no stats line (no level, belly or pets counter)', async ($, on) => {
-  withStore(on, { claudeIntro: true, dgglIntro: true, pet: { xp: 500, fedAt: 1, pets: 9 } })
+  withStore(on, { claudeIntro: true, dgglIntro: true, duderIntro: true, pet: { xp: 500, fedAt: 1, pets: 9 } })
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   await ui.press({ key: 'pet' })
