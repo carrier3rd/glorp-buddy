@@ -59,7 +59,7 @@ The Claude crab (the orange pixel mascot: a wide block of a body, little arms ou
 - Shocked: pinprick eyes and his hat pops up off his head. Asleep: the hat slides down over his eyes. Petted: heart eyes
 - The first time he loads he's shown once; after that `b` brings him round like the others
 
-Every mood and frame, in both looks, keeps each character to two colours (`tests/duder.test.tsx` checks all of them). A contact sheet of every mood is in `preview/duder-contact-sheet.png`.
+Every mood and frame, in both looks, keeps each character to two colours (`tests/duder.test.tsx` checks all of them).
 
 ## Install
 
