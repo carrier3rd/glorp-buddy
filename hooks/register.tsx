@@ -1186,8 +1186,9 @@ async function tick($: EngineInterface, n: number) {
   const now = await $.clock.now()
   const isTyping = f.shown < f.line.length
   const isFrame = n % 4 === 0
-  // dggL animates every 250ms: halfway through each frame it moves on to the frame's second half
-  const isHalf = n % 4 === 2 && VARIANTS[(await read($, variant)) % VARIANTS.length]?.name === 'dggL'
+  // dggL and the duder animate every 250ms: halfway through each frame they move on to the frame's second half
+  const shownName = VARIANTS[(await read($, variant)) % VARIANTS.length]?.name ?? ''
+  const isHalf = n % 4 === 2 && (shownName === 'dggL' || isDuder(shownName))
   if (isHalf && !isTyping) return void (await update($, face, g => ({ ...g, sub: 1 })))
   if (!isTyping && !isFrame && !isHalf) return
 
