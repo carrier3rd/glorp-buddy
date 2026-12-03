@@ -20,12 +20,13 @@
 import type { Face, Mood } from '../types'
 import { toSextants, type Cell } from './cells'
 import { APP_FRAMES, APP_PALETTE, APP_SEQ, APP_TICKS } from './appcrab_frames'
+import { SOCCER_FRAMES, SOCCER_PALETTE, SOCCER_SEQ, SOCCER_TICKS } from './soccer_frames'
 
 // the duder (the ad's cowboy), the plain crab, and the crab in costume (0.21.0). New looks only ever go at the end,
 // so a saved look keeps its meaning.
-export const DUDER_LOOKS = ['duder', 'crab', 'wizard', 'hardhat', 'chef', 'pirate', 'santa', 'shades', 'app'] as const
+export const DUDER_LOOKS = ['duder', 'crab', 'wizard', 'hardhat', 'chef', 'pirate', 'santa', 'shades', 'app', 'soccer'] as const
 // looks drawn in square half-block pixels on every surface (not sextants): the app crab (0.23.0)
-export const NATIVE_HALF_LOOKS: readonly string[] = ['app']
+export const NATIVE_HALF_LOOKS: readonly string[] = ['app', 'soccer']
 export type DuderLook = (typeof DUDER_LOOKS)[number]
 
 // the ad's art, exactly as resampled (34 x 31)
@@ -125,15 +126,6 @@ const BUBBLE = ['.TTTTTT.', 'T......T', 'T......T', 'T......T', '.TTTTTT.']
 const BOLT = ['..SS', '.SS.', 'SSSS', '.SS.', 'SS..', 'S...']
 // sad: a rain cloud top left, drops falling
 const CLOUD = ['..GGGG...', '.GGGGGGG.', 'GGGGGGGGG']
-// 0.22.0, after the crab in the Claude app's Code tab (owner's screen recording, Dec 3 2026): he walks on the spot
-// while two pixel clouds drift past behind him. The clouds are dim (M) and only ever drawn in characters that are
-// otherwise empty, so they pass BEHIND him, his hat and his lasso, and never add a colour to a character.
-const SKY = ['....MMM....', '.MM.MMMMM..', 'MMMMMMMMMMM']
-// his four legs (2 pixels wide, art rows 27-30); a lifted leg loses its bottom pixel. Two lift, then the other two.
-const LEGS = [4, 8, 14, 18]
-const LEG_FOOT = 30
-// walking: 4 frames (two seconds): down, legs 1 and 3 up, down, legs 2 and 4 up
-const STILL: Mood[] = ['sleep', 'sad']
 // shocked: exclamation marks on his right
 const BANG = ['XX', 'XX', 'XX', 'XX', '..', 'XX']
 // asleep: a small z and a big Z top left
@@ -182,7 +174,7 @@ export const DUDER_PALETTE: Record<string, string> = {
   O: '#d87756', E: '#030002', R: '#ff4d6d', H: '#61380a', B: '#311801', L: '#bb863a',
   K: '#4a6fa5', F: '#f4f1ea', I: '#d87756', T: '#e9e5dc', S: '#f2c94c', C: '#2bb3a0', P: '#ff7aa8',
   G: '#9aa3ad', U: '#5aa9e6', X: '#ff5a4d', Z: '#b39ddb', Q: '#3fb950',
-  W: '#6b4fbb', V: '#c9b8f0', Y: '#f2c230', N: '#1c1c22', M: '#5c636b',
+  W: '#6b4fbb', V: '#c9b8f0', Y: '#f2c230', N: '#1c1c22',
 }
 
 // the duder's letters for a face: 34 x 33
@@ -254,34 +246,7 @@ export const duderGrid = (f: Face, look: DuderLook): string[][] => {
   // over a hat the props stay at the top; over a bare head (the crab, the shades) they come down to just above him
   const drop = look === 'crab' || look === 'shades' ? 9 : 0
   if (doing) POSES[doing]!(stamp, fr, t, (rows, x0, y0) => stamp(rows, x0, y0 + drop))
-  // walking on the spot (0.22.0): all legs down on even frames, then one pair lifted, then the other
-  if (!STILL.includes(f.mood) && fr % 2 === 1)
-    LEGS.forEach((x, i) => {
-      if (i % 2 === (fr >> 1) % 2) for (const dx of [0, 1]) grid[LEG_FOOT + PAD_TOP]![x + dx] = '.'
-    })
-  sky(grid, fr)
   return grid
-}
-
-// the two clouds, drifting right to left at two speeds; each pixel only lands in a character that holds nothing else
-const sky = (grid: string[][], fr: number) => {
-  const span = W + SKY[0]!.length
-  const empty = (cx: number, cy: number) => {
-    for (let k = 0; k < 6; k++) if (grid[cy * 3 + (k >> 1)]?.[cx * 2 + (k % 2)] !== '.') return false
-    return true
-  }
-  const free: boolean[][] = Array.from({ length: Math.ceil(DUDER_H / 3) }, (_, cy) =>
-    Array.from({ length: W / 2 }, (_, cx) => empty(cx, cy)),
-  )
-  const cloud = (x0: number, y0: number) =>
-    SKY.forEach((row, dy) =>
-      [...row].forEach((c, dx) => {
-        const x = x0 + dx, y = y0 + dy
-        if (c !== '.' && x >= 0 && x < W && free[Math.floor(y / 3)]?.[x >> 1]) grid[y]![x] = c
-      }),
-    )
-  cloud(W - (fr % span), 0)
-  cloud(W - (((fr >> 1) + 20) % span), 3)
 }
 
 type Stamp = (rows: string[], x0: number, y0: number) => void
@@ -497,13 +462,12 @@ export const duderBleed = (f: Face, look: DuderLook): [number, number][] => {
   return bad
 }
 
-// how many frames before every mood's, pose's and costume's cycle repeats (the longest is the idle eyes: 24). The
-// clouds drift on their own, longer cycle (45 and 90 frames); they cannot add a colour to a character by construction.
+// how many frames before every mood's, pose's and costume's cycle repeats (the longest is the idle eyes: 24)
 export const DUDER_CYCLE = 24
-export const DUDER_SKY_CYCLE = 90
 
 export const drawDuder = (f: Face, look: DuderLook): Cell[][] => {
   if (look === 'app') return drawAppCrab(f)
+  if (look === 'soccer') return drawSoccer(f)
   const px = duderPixels(f, look)
   return toSextants(W, DUDER_H, (x, y) => px[y]?.[x])
 }
@@ -514,15 +478,18 @@ export const drawDuder = (f: Face, look: DuderLook): Cell[][] => {
 // square pixels: each of his pixels is two characters wide and one tall (full blocks), so nothing ever shares a
 // character and no colour can bleed. He plays the app's own loop whatever the mood.
 export const APP_SCALE = 2
-const APP_TOTAL = APP_TICKS.reduce((a, b) => a + b, 0)
-export const appFrameAt = (tick: number): number => {
-  let t = ((tick % APP_TOTAL) + APP_TOTAL) % APP_TOTAL
-  for (let i = 0; i < APP_SEQ.length; i++) {
-    if (t < APP_TICKS[i]!) return APP_SEQ[i]!
-    t -= APP_TICKS[i]!
+// which frame of a sequence shows at a 125ms tick
+const frameAt = (seq: number[], ticks: number[], tick: number): number => {
+  const total = ticks.reduce((a, b) => a + b, 0)
+  let t = ((tick % total) + total) % total
+  for (let i = 0; i < seq.length; i++) {
+    if (t < ticks[i]!) return seq[i]!
+    t -= ticks[i]!
   }
-  return APP_SEQ[0]!
+  return seq[0]!
 }
+export const appFrameAt = (tick: number): number => frameAt(APP_SEQ, APP_TICKS, tick)
+export const soccerFrameAt = (tick: number): number => frameAt(SOCCER_SEQ, SOCCER_TICKS, tick)
 export const drawAppCrab = (f: Face): Cell[][] => {
   const art = APP_FRAMES[appFrameAt(4 * f.frame + (f.sub ?? 0))]!
   return art.map(row => {
@@ -536,5 +503,31 @@ export const drawAppCrab = (f: Face): Cell[][] => {
     }
     return cells
   })
+}
+
+// ------------------------------------------------------------------ keepy-uppy (0.24.0)
+// The crab juggling a ball, from the Claude desktop app (hooks/soccer_frames.ts): 13 frames, 375ms each (the GIF's
+// 330ms on the 125ms clock). His pixels here are on the app's half-pixel grid, so each is one half block: two pixels
+// a character, one above the other (top colour and bottom colour), square on screen. 33 x 11 characters.
+export const drawSoccer = (f: Face): Cell[][] => {
+  const art = SOCCER_FRAMES[soccerFrameAt(4 * f.frame + (f.sub ?? 0))]!
+  const rows: Cell[][] = []
+  for (let y = 0; y < art.length; y += 2) {
+    const cells: Cell[] = []
+    for (let x = 0; x < art[y]!.length; x++) {
+      const top = art[y]![x] === '.' ? undefined : SOCCER_PALETTE[art[y]![x]!]
+      const bot = art[y + 1]?.[x] === undefined || art[y + 1]![x] === '.' ? undefined : SOCCER_PALETTE[art[y + 1]![x]!]
+      const cell: Cell =
+        !top && !bot ? { ch: ' ' }
+        : !top ? { ch: '▄', color: bot }
+        : top === bot || !bot ? (top === bot ? { ch: '█', color: top } : { ch: '▀', color: top })
+        : { ch: '▀', color: top, bg: bot }
+      const last = cells[cells.length - 1]
+      if (last && last.color === cell.color && last.bg === cell.bg && last.ch[0] === cell.ch) last.ch += cell.ch
+      else cells.push(cell)
+    }
+    rows.push(cells)
+  }
+  return rows
 }
 
