@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import type { Mood } from '../types'
 import { bitsOf } from '../hooks/cells'
-import { drawDuder, duderBleed, duderPixels, DUDER_CYCLE, DUDER_LOOKS } from '../hooks/duder'
+import { drawDuder, duderBleed, duderGrid, duderPixels, DUDER_AD_ART, DUDER_CYCLE, DUDER_LOOKS } from '../hooks/duder'
 
 const MOODS: Mood[] = ['idle', 'think', 'read', 'code', 'test', 'happy', 'sad', 'shock', 'sleep', 'love']
 
@@ -39,8 +39,13 @@ test('the sextants carry every pixel of the drawing', () => {
   expect(lost).toBe(0)
 })
 
-test('the lasso spins while idle and the two looks differ', () => {
-  const f = (frame: number) => ({ mood: 'idle' as Mood, line: '', blink: false, since: 0, shown: 0, frame })
-  expect(JSON.stringify(duderPixels(f(0), 'duder'))).not.toBe(JSON.stringify(duderPixels(f(2), 'duder')))
-  expect(JSON.stringify(duderPixels(f(0), 'duder'))).not.toBe(JSON.stringify(duderPixels(f(0), 'crab')))
+test('the duder look is the ad art, pixel for pixel, but for the two brim pixels under the rope', () => {
+  const f = { mood: 'idle' as Mood, line: '', blink: false, since: 0, shown: 0, frame: 0 }
+  const grid = duderGrid(f, 'duder')
+  let differ = 0
+  DUDER_AD_ART.forEach((row, y) => [...row].forEach((c, x) => (differ += grid[y + 1]![x] !== c ? 1 : 0)))
+  expect(differ).toBe(2)
+  expect(DUDER_AD_ART.length).toBe(31)
+  expect(new Set(DUDER_AD_ART.map(r => r.length))).toEqual(new Set([34]))
+  expect(JSON.stringify(duderGrid(f, 'crab'))).not.toBe(JSON.stringify(grid))
 })

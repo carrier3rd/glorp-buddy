@@ -10,7 +10,7 @@ A lil green alien cat that lives in the band above your Claude Code prompt and r
 
 ## Drawn in sextants
 
-Every buddy is drawn with sextant characters (🬀-🬻), which split a character into 2x3 pixels. A character can show only two colours, so every design is drawn to the character grid: each feature owns whole characters, extras (sparkles, rain, hearts, the ship) are only placed where a character keeps two colours, and nothing breathes by a pixel (they hop a character row on the beat instead). No character ever bleeds a third colour. Glorp is about 14x6 characters, Mogo, Holmes and Claude about 14x7, dggL 15x9. Your terminal font needs Unicode 13 sextants (Cascadia, GNOME Terminal and most current terminals have them). The desktop app, VS Code and the mobile app draw text in fonts that often lack them (Windows' do), so there the art is redrawn with half blocks (▀), which every font has: the same pixels and colours, a little wider.
+Every buddy is drawn with sextant characters (🬀-🬻), which split a character into 2x3 pixels. A character can show only two colours, so every design is drawn to the character grid: each feature owns whole characters, extras (sparkles, rain, hearts, the ship) are only placed where a character keeps two colours, and nothing breathes by a pixel (they hop a character row on the beat instead). No character ever bleeds a third colour. Glorp is about 14x6 characters, Mogo, Holmes and Claude about 14x7, dggL 15x9, the duder 17x11. Your terminal font needs Unicode 13 sextants (Cascadia, GNOME Terminal and most current terminals have them). The desktop app, VS Code and the mobile app draw text in fonts that often lack them (Windows' do), so there the art is redrawn with half blocks (▀), which every font has: the same pixels and colours, a little wider.
 
 ## Mogo
 
@@ -50,16 +50,12 @@ dggL as DGG drew it on r/place 2022 (before the Nordic union gave it a viking he
 
 ## The duder
 
-The Claude crab (the orange pixel mascot: a wide block of a body, little arms out to the sides, four legs in two pairs, two square eyes) as a cowboy, the way a Claude Code ad drew him: a brown hat with a dark band and a lasso held up beside it. He talks like a laid-back cowpoke.
+The Claude crab as a cowboy, copied pixel for pixel from a Claude Code ad ("Here for the flaky test"): brown hat with a dark band, a lasso held up on a rope, the crab a little tilted with one arm up. The art was resampled from a screenshot of the ad on its own pixel grid (34 x 31) and its colours read off the image; nothing is redrawn. It is about 17x11 characters, bigger than the other buddies, because that is what its pixels need. He talks like a laid-back cowpoke.
 
-- Looks (`s`): **duder**, hat and lasso; **crab**, just the crab
-- Idle: the lasso spins, he breathes and glances about, and now and then winks. Thinking: eyes up, thought dots rising beside his head
-- Reading: an open book held in front, eyes moving along the lines. Coding: writing in the book a pixel at a time, the lasso spinning fast
-- Tests: eyes darting. Happy: arms (claws) up, confetti, the lasso spinning fast. Sad: eyes slanted down, lasso put away
-- Shocked: pinprick eyes and his hat pops up off his head. Asleep: the hat slides down over his eyes. Petted: heart eyes
+- Looks (`s`): **duder**, the ad's art; **crab**, the same crab with the hat and lasso off
+- Only his eyes move (they are 2x2 pixels): glancing and winking while idle, up while thinking, down while reading or coding, darting during tests, pinpricks when shocked, shut asleep, hearts when petted
+- One character of the art would need three colours (where the rope meets the tip of the brim), so two brim pixels there take the rope's colour: 2 pixels of 1,054 differ from the ad. `tests/duder.test.tsx` checks the art against the copy and every mood and frame for two colours a character
 - The first time he loads he's shown once; after that `b` brings him round like the others
-
-Every mood and frame, in both looks, keeps each character to two colours (`tests/duder.test.tsx` checks all of them).
 
 ## Install
 
