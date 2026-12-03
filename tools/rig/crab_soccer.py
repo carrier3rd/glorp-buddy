@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import crab_rig as R
 import crab_px as P
 
-SW, SH = 80, 90              # soccer canvas: 16 x 9 cells
+SW, SH = 100, 100            # soccer canvas: 20 x 10 cells (room for a high, wide arc)
 BODY, DARK, BALL = 1, 3, 4
 
 
@@ -60,14 +60,16 @@ def draw(t):
     leg_h = 8 + (squash // 2)
     body_bot = feet - leg_h
     body_top = body_bot - 24 - squash
-    lean = round(1.5 * kick - 1.5 * knee)          # leans into the kicking side
+    lean = 0                                       # v2: no lean (at this size it read as sliding; owner: 'whacky')
     bx0, bx1 = cx - 16 + lean, cx + 16 + lean
     # legs: the two middle ones stay planted; the outer right kicks, the outer left lifts its knee
     for lx in (bx0 + 9, bx1 - 13):
         P.rrect(cv, lx, body_bot - 2, lx + 4, feet, BODY)
-    hipR = (bx1 - 3, body_bot)
-    footR = (round(bx1 - 3 + 8 * kick - 3 * wind), round(feet - 2 - 5 * kick + 1 * wind))
-    thick(cv, hipR, footR)
+    hipR = (bx1 - 3, body_bot - 1)
+    ang = math.radians(-65 * kick + 20 * wind)     # 0 = straight down; negative swings out to his right
+    L = feet - 2 - hipR[1]
+    footR = (round(hipR[0] - L * math.sin(ang)), round(hipR[1] + L * math.cos(ang)))
+    thick(cv, hipR, footR)                         # a stiff leg: same length at every angle
     hipL = (bx0 + 3, body_bot)
     kneeL = (round(bx0 + 3 - 12 * knee), round(body_bot + 4 - 6 * knee))     # thigh swings out level
     footL = (round(bx0 + 3 - 12 * knee), round(feet - 2 - 5 * knee))         # shin hangs from the knee
@@ -79,15 +81,15 @@ def draw(t):
         ay = body_top + 8 - lift
         P.rrect(cv, ax0, ay, ax0 + 8, ay + 8, BODY, r=3)
     # ball: right foot -> over his head -> left knee -> back
-    S = (cx + 30, feet - 8)                        # kicked from beside the right foot
+    S = (cx + 26, feet - 13)                       # at the kicking foot's reach
     E = (cx - 28, feet - 8 - 2 - 7)                # resting on the raised left thigh
     if t < 0.5:
         u, a, b = t / 0.5, S, E
     else:
         u, a, b = (t - 0.5) / 0.5, E, S
-    x = a[0] + (b[0] - a[0]) * smooth(u)           # rises at the side first, crosses over the top, drops at the side
+    x = a[0] + (b[0] - a[0]) * u                   # steady sideways speed, like a real ball
     base = a[1] + (b[1] - a[1]) * u
-    apex = body_top - 30                           # well clear of his head
+    apex = body_top - 40                           # high enough that the ball clears his nubs on the way up and down
     lift = (min(a[1], b[1]) - apex) * 4 * u * (1 - u)
     y = base - lift
     ball(cv, round(x), round(y), spin=2 * t)
@@ -132,7 +134,7 @@ def tiles_of(imgs, shapes, glyph_of):
 
 def build(out_dir):
     os.makedirs(out_dir, exist_ok=True)
-    R.FAMILY, R.BASE = "GlorpTiles13", 0xE000
+    R.FAMILY, R.BASE = "GlorpTiles14", 0xE200
     shapes, glyph_of = [], {}
     P.W, P.H = 60, 100
     keepy = [P.draw(i / 24) for i in range(24)]
