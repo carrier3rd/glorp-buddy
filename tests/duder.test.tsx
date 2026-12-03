@@ -49,35 +49,36 @@ test('the sextants carry every pixel of the drawing', () => {
 })
 
 test('the duder look is the ad art, pixel for pixel, but for the two brim pixels under the rope', () => {
-  const f = { mood: 'idle' as Mood, line: '', blink: false, since: 0, shown: 0, frame: 0 }
+  // thinking: the lasso is held still, so every pixel of the ad's art is shown (his eyes look up, so they are skipped)
+  const f = { mood: 'think' as Mood, line: '', blink: false, since: 0, shown: 0, frame: 0 }
   const grid = duderGrid(f, 'duder')
   let differ = 0
-  DUDER_AD_ART.forEach((row, y) => [...row].forEach((c, x) => (differ += grid[y + 1]![x] !== c ? 1 : 0)))
+  DUDER_AD_ART.forEach((row, y) => [...row].forEach((c, x) => (differ += c !== '.' && c !== 'E' && grid[y + 1]![x] !== c ? 1 : 0)))
   expect(differ).toBe(2)
   expect(DUDER_AD_ART.length).toBe(31)
   expect(new Set(DUDER_AD_ART.map(r => r.length))).toEqual(new Set([34]))
   expect(JSON.stringify(duderGrid(f, 'crab'))).not.toBe(JSON.stringify(grid))
 })
 
-test('the lasso spins through real frames and comes back to the ad art; the rope under it never moves', () => {
-  const at = (q: number) => duderGrid({ mood: 'idle' as Mood, line: '', blink: false, since: 0, shown: 0, frame: q >> 1, sub: q % 2 }, 'duder')
+test('the lasso swaps between two places while it spins and is the ad loop held still; the rope never moves', () => {
+  const at = (mood: Mood, frame: number) => duderGrid({ mood, line: '', blink: false, since: 0, shown: 0, frame }, 'duder')
   const loop = (g: string[][]) => g.slice(0, 10).map(r => r.join('')).join('/')
   const rest = (g: string[][]) => g.slice(10).map(r => r.join('').replace(/E/g, 'O')).join('/')
-  // idle: a new loop every half second, 12 in a turn, 5 different shapes
-  const turn = Array.from({ length: 12 }, (_, i) => loop(at(i * 2)))
-  expect(new Set(turn).size).toBe(5)
-  expect(loop(at(24))).toBe(turn[0]!)
-  expect(new Set(Array.from({ length: 12 }, (_, i) => rest(at(i * 2)))).size).toBe(1)
+  expect(new Set([0, 1, 2, 3].map(fr => loop(at('idle', fr)))).size).toBe(2)
+  expect(loop(at('idle', 4))).toBe(loop(at('idle', 0)))
+  expect(new Set([0, 1, 2, 3].map(fr => rest(at('idle', fr)))).size).toBe(1)
+  // held still (thinking): the ad's own loop
+  expect(loop(at('think', 0)).replace(/T/g, '.').split('/').slice(1).join('/')).toBe(DUDER_AD_ART.slice(0, 9).join('/'))
 })
 
 test('his legs scuttle while he works, he jumps when happy, and he flies when a push lands', () => {
   const g = (mood: Mood, q: number, act?: string) =>
     duderGrid({ mood, line: '', blink: false, since: 0, shown: 0, frame: q >> 1, sub: q % 2, act }, 'crab').map(r => r.join('')).join('/')
-  expect(new Set([0, 1, 2, 3].map(q => g('code', q, 'bash'))).size).toBeGreaterThan(2)
-  expect(g('happy', 3, 'done')).toContain('G')
+  expect(new Set([0, 2, 4, 6].map(q => g('code', q, 'bash'))).size).toBe(2)
+  expect(g('happy', 2, 'done')).toContain('G')
   expect(g('happy', 0, 'done')).not.toContain('G')
   expect(g('happy', 0, 'pushed')).toContain('X')
-  expect(new Set([0, 1, 2, 3].map(q => g('happy', q, 'pushed'))).size).toBe(4)
+  expect(new Set([0, 2, 4, 6].map(q => g('happy', q, 'pushed'))).size).toBe(4)
 })
 
 test('every mood moves', () => {
