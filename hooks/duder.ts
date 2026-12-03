@@ -20,7 +20,9 @@
 import type { Face, Mood } from '../types'
 import { toSextants, type Cell } from './cells'
 
-export const DUDER_LOOKS = ['duder', 'crab'] as const
+// the duder (the ad's cowboy), the plain crab, and the crab in costume (0.21.0). New looks only ever go at the end,
+// so a saved look keeps its meaning.
+export const DUDER_LOOKS = ['duder', 'crab', 'wizard', 'hardhat', 'chef', 'pirate', 'santa', 'shades'] as const
 export type DuderLook = (typeof DUDER_LOOKS)[number]
 
 // the ad's art, exactly as resampled (34 x 31)
@@ -168,6 +170,7 @@ export const DUDER_PALETTE: Record<string, string> = {
   O: '#d87756', E: '#030002', R: '#ff4d6d', H: '#61380a', B: '#311801', L: '#bb863a',
   K: '#4a6fa5', F: '#f4f1ea', I: '#d87756', T: '#e9e5dc', S: '#f2c94c', C: '#2bb3a0', P: '#ff7aa8',
   G: '#9aa3ad', U: '#5aa9e6', X: '#ff5a4d', Z: '#b39ddb', Q: '#3fb950',
+  W: '#6b4fbb', V: '#c9b8f0', Y: '#f2c230', N: '#1c1c22',
 }
 
 // the duder's letters for a face: 34 x 33
@@ -185,7 +188,7 @@ export const duderGrid = (f: Face, look: DuderLook): string[][] => {
   const m = MOODS[f.mood]
   const t = f.frame * 2 // half-second frames (0.19.1: back from four frames a second, at the owner's wish)
   if (f.act === 'pushed') return flying(f.frame)
-  if (look === 'crab') {
+  if (look !== 'duder') {
     // hat and lasso off; the top of his head (art row 16, x 4-19), which the hat covered, filled in
     for (const row of grid) row.forEach((c, x) => (c === 'H' || c === 'B' || c === 'L') && (row[x] = '.'))
     for (let x = 4; x <= 19; x++) grid[16 + PAD_TOP]![x] = 'O'
@@ -215,7 +218,7 @@ export const duderGrid = (f: Face, look: DuderLook): string[][] => {
     : f.mood === 'idle' ? fr0 % 24 === 13 || fr0 % 24 === 15
     : false
   if (leftUp) arm(0, true)
-  if (look === 'crab') {
+  if (look !== 'duder') {
     const rightDown =
       busy ? fr0 % 2 === 0
       : f.mood === 'happy' || f.mood === 'love' ? fr0 % 4 === 3
@@ -230,12 +233,14 @@ export const duderGrid = (f: Face, look: DuderLook): string[][] => {
     ;[...shape].forEach((c, k) => (grid[y + PAD_TOP + (k >> 1)]![x + (k % 2)] = c))
   })
   const fr = f.frame
+  if (look in COSTUMES) COSTUMES[look]!(stamp, fr, f)
   // what he is doing: the event that set the mood if it has a pose of its own, else the mood. Greetings, waking up
   // and "done" show for 6 seconds, then he settles into the mood.
   const age = f.actAt === undefined ? 0 : (fr - f.actAt + 960_000) % 960_000
   const brief = f.act === 'hello' || f.act === 'wake' || f.act === 'done'
   const doing = f.act && f.act in POSES && !(brief && age >= 12) ? f.act : MOOD_POSE[f.mood]
-  const drop = look === 'crab' ? 9 : 0
+  // over a hat the props stay at the top; over a bare head (the crab, the shades) they come down to just above him
+  const drop = look === 'crab' || look === 'shades' ? 9 : 0
   if (doing) POSES[doing]!(stamp, fr, t, (rows, x0, y0) => stamp(rows, x0, y0 + drop))
   return grid
 }
@@ -351,6 +356,90 @@ const flying = (fr: number): string[][] => {
   return grid
 }
 
+// ---- costumes (0.21.0). Each sits on the bare crab: hats from grid row 9 to row 16, right on his head (row 17,
+// x 4-19). The rule that keeps every character to two colours: in the character row the hat shares with his head
+// (rows 15-17) the hat's two rows are one colour across each character, so a character holds hat and crab only.
+// Each costume has a small animation of its own.
+const COSTUMES: Record<string, (stamp: Stamp, fr: number, f: Face) => void> = {
+  // a wizard's hat, its star twinkling, a sparkle hopping near the tip
+  wizard: (stamp, fr) => {
+    stamp([
+      '..........WW..',
+      '..........WW..',
+      '........WWWW..',
+      '........WWWWWW....',
+      '......WWWW' + (fr % 2 ? 'FF' : 'SS') + 'WWWW',
+      '......WWWW' + (fr % 2 ? 'FF' : 'SS') + 'WWWWWW',
+      '..VVVVVVVVVVVVVVVVVVVV',
+      '..VVVVVVVVVVVVVVVVVVVV',
+    ], 0, 9)
+    stamp(['S'], fr % 2 ? 15 : 13, fr % 2 ? 11 : 10)
+  },
+  // a hard hat, its lamp blinking
+  hardhat: (stamp, fr) => {
+    const lamp = fr % 2 ? 'FF' : 'XX'
+    stamp([
+      '',
+      '..........' + lamp,
+      '........YY' + lamp + 'YY',
+      '......YYYYYYYYYYYY',
+      '......YYYYYYYYYYYY',
+      '......YYYYYYYYYYYY',
+      '..YYYYYYYYYYYYYYYYYYYY',
+      '..YYYYYYYYYYYYYYYYYYYY',
+    ], 0, 9)
+  },
+  // a chef's toque, steam curling off it
+  chef: (stamp, fr) => {
+    stamp([
+      '......FFFF..FFFF',
+      '....FFFFFFFFFFFFFFFF',
+      '....FFFFFFFFFFFFFFFF',
+      '....FFFFFFFFFFFFFFFF',
+      '......FFTFFFTFFFTF',
+      '......FFTFFFTFFFTF',
+      '......FFFFFFFFFFFF',
+      '......FFFFFFFFFFFF',
+    ], 0, 9)
+    stamp(fr % 2 ? ['.T', 'T.', '.T'] : ['T.', '.T', 'T.'], 8, 6)
+    stamp(fr % 2 ? ['T.', '.T', 'T.'] : ['.T', 'T.', '.T'], 14, 6)
+  },
+  // a pirate's hat with a skull, and a patch over his left eye
+  pirate: stamp => {
+    stamp([
+      '',
+      '..........NNNN',
+      '......NNNNNNNNNNNN',
+      '....NNNNNNFFNNNNNNNN',
+      '..NNNNNNNNFFNNNNNNNNNN',
+      '..NNNNNNNNNNNNNNNNNNNN',
+      '..NNNNNNNNNNNNNNNNNNNN',
+      '....NNNNNNNNNNNNNNNN',
+    ], 0, 9)
+    stamp(['..........N', '......NNNNN', '......NNNN', '......NNNN'], 0, 17)
+  },
+  // a Santa hat, its pom-pom swinging
+  santa: (stamp, fr) => {
+    // the tip flops up (pom-pom high) or down to his right (pom-pom low)
+    stamp(fr % 2
+      ? ['', '..............XX', '............XXXXXX', '..........XXXXXXXXFF']
+      : ['................FF', '..............XXFF', '............XXXX', '..........XXXXXX'], 0, 9)
+    if (fr % 2) stamp(['FF'], 18, 13)
+    stamp([
+      '........XXXXXXXX',
+      '......XXXXXXXXXXXX',
+      '....FFFFFFFFFFFFFFFF',
+      '....FFFFFFFFFFFFFFFF',
+    ], 0, 13)
+  },
+  // sunglasses; saying hello or celebrating he lowers them into place ("deal with it")
+  shades: (stamp, fr, f) => {
+    const raised = (f.act === 'hello' || f.mood === 'happy') && fr % 4 < 2
+    if (raised) stamp(['......NNNN......NNNN', '......NNNN......NNNN', '......NNNNNNNNNNNNNN'], 0, 15)
+    else stamp(['......NNNNNNNNNNNNNN', '......NNNN......NNNN', '......NNNN......NNNN'], 0, 18)
+  },
+}
+
 export const DUDER_ACTS = Object.keys(POSES)
 
 export const duderPixels = (f: Face, look: DuderLook): (string | undefined)[][] =>
@@ -369,8 +458,8 @@ export const duderBleed = (f: Face, look: DuderLook): [number, number][] => {
   return bad
 }
 
-// how many frames before every mood's cycle repeats
-export const DUDER_CYCLE = 48
+// how many frames before every mood's, pose's and costume's cycle repeats (the longest is the idle eyes: 24)
+export const DUDER_CYCLE = 24
 
 export const drawDuder = (f: Face, look: DuderLook): Cell[][] => {
   const px = duderPixels(f, look)
