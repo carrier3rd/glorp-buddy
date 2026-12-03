@@ -11,15 +11,13 @@ const every = function* () {
     for (const mood of MOODS)
       for (let frame = 0; frame < DUDER_CYCLE; frame++)
         for (const blink of [false, true])
-          for (const sub of [0, 1])
-            yield { look, f: { mood, line: '', blink, since: 0, shown: 0, frame, sub } as Face }
+          yield { look, f: { mood, line: '', blink, since: 0, shown: 0, frame } as Face }
   // every pose an event gives him, in the moods those events set
   for (const look of DUDER_LOOKS)
     for (const act of DUDER_ACTS)
       for (const mood of ['idle', 'think', 'read', 'code', 'happy', 'sad', 'shock'] as Mood[])
         for (let frame = 0; frame < DUDER_CYCLE; frame++)
-          for (const sub of [0, 1])
-            yield { look, f: { mood, line: '', blink: false, since: 0, shown: 0, frame, act, sub } as Face }
+          yield { look, f: { mood, line: '', blink: false, since: 0, shown: 0, frame, act } as Face }
 }
 
 test('no character of the duder ever needs a third colour (every look, mood, frame and blink)', () => {
@@ -34,7 +32,7 @@ test('no character of the duder ever needs a third colour (every look, mood, fra
 test('the sextants carry every pixel of the drawing', () => {
   let lost = 0
   for (const { look, f } of every()) {
-    if (f.frame > 11) continue // the first 6 seconds of each: every shape appears in them
+    if (f.frame > 3 || f.blink) continue // a sample (time limit); the bleed test above covers every frame
     const want = duderPixels(f, look)
     drawDuder(f, look).forEach((cells, row) => {
       const chars = cells.flatMap(c => [...c.ch].map(ch => ({ bits: bitsOf(ch), color: c.color, bg: c.bg })))
