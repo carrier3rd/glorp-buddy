@@ -1172,12 +1172,12 @@ async function greet($: EngineInterface, mood: Mood) {
     await $.store.set('holmesIntro', true)
     return say($, mood, pick(HOLMES_INTRO))
   }
-  await say($, mood, pick((await lines($)).hello))
+  await say($, mood, pick((await lines($)).hello), 'hello')
 }
 
-async function say($: EngineInterface, mood: Mood, line: string) {
+async function say($: EngineInterface, mood: Mood, line: string, act?: string) {
   const now = await $.clock.now()
-  await update($, face, f => ({ ...f, mood, line, blink: false, since: now, shown: 0, at: mood !== f.mood ? f.frame : f.at }))
+  await update($, face, f => ({ ...f, mood, line, act, actAt: f.frame, blink: false, since: now, shown: 0, at: mood !== f.mood ? f.frame : f.at }))
 }
 
 // one tick every 125ms: the typewriter moves on every tick, the body every fourth
@@ -1197,7 +1197,7 @@ async function tick($: EngineInterface, n: number) {
     // the counter wraps after ~5 days, so Mogo's spin never jumps in a normal session
     next = { ...next, frame: (f.frame + 1) % 960_000, sub: 0, blink: !f.blink && Math.random() < 0.15 }
     if (f.mood !== 'sleep' && now - f.since > 10 * 60_000) {
-      next = { ...next, mood: 'sleep', line: pick((await lines($)).sleep), shown: 0, blink: false }
+      next = { ...next, mood: 'sleep', line: pick((await lines($)).sleep), act: undefined, shown: 0, blink: false }
     }
   }
   await update($, face, () => next)
@@ -1230,7 +1230,7 @@ export const register: Register = on => {
 
   on('prompt.submit', async ($, e, next) => {
     const f = await read($, face)
-    await say($, 'think', pick(f.mood === 'sleep' ? (await lines($)).wake : (await lines($)).think))
+    await say($, 'think', pick(f.mood === 'sleep' ? (await lines($)).wake : (await lines($)).think), f.mood === 'sleep' ? 'wake' : 'think')
     return next(e)
   })
 
@@ -1241,29 +1241,29 @@ export const register: Register = on => {
     const isTest = /pytest|npm test|jest|vitest/.test(cmd)
     const isPush = /git push/.test(cmd)
 
-    if (t === 'Read' || t === 'Grep' || t === 'Glob') await say($, 'read', pick((await lines($)).read))
-    else if (t === 'Edit' || t === 'Write' || t === 'NotebookEdit') await say($, 'code', pick((await lines($)).code))
-    else if (t === 'Agent') await say($, 'happy', pick((await lines($)).agent))
-    else if (t === 'WebSearch' || t === 'WebFetch') await say($, 'read', pick((await lines($)).web))
-    else if (isTest) await say($, 'test', pick((await lines($)).test))
-    else if (isPush) await say($, 'shock', pick((await lines($)).push))
-    else if (t === 'Bash') await say($, 'code', pick((await lines($)).bash))
+    if (t === 'Read' || t === 'Grep' || t === 'Glob') await say($, 'read', pick((await lines($)).read), 'read')
+    else if (t === 'Edit' || t === 'Write' || t === 'NotebookEdit') await say($, 'code', pick((await lines($)).code), 'code')
+    else if (t === 'Agent') await say($, 'happy', pick((await lines($)).agent), 'agent')
+    else if (t === 'WebSearch' || t === 'WebFetch') await say($, 'read', pick((await lines($)).web), 'web')
+    else if (isTest) await say($, 'test', pick((await lines($)).test), 'test')
+    else if (isPush) await say($, 'shock', pick((await lines($)).push), 'push')
+    else if (t === 'Bash') await say($, 'code', pick((await lines($)).bash), 'bash')
 
     const ran = await next(e)
 
-    if (ran.deny !== undefined) await say($, 'sad', pick((await lines($)).denied))
-    else if (ran.isError) await say($, 'sad', pick(isTest ? (await lines($)).testFail : (await lines($)).error))
+    if (ran.deny !== undefined) await say($, 'sad', pick((await lines($)).denied), 'denied')
+    else if (ran.isError) await say($, 'sad', pick(isTest ? (await lines($)).testFail : (await lines($)).error), isTest ? 'testFail' : 'error')
     else if (isTest) {
-      await say($, 'happy', pick((await lines($)).testPass))
-    } else if (isPush) await say($, 'happy', pick((await lines($)).pushed))
-    else if (/git commit/.test(cmd)) await say($, 'happy', pick((await lines($)).committed))
+      await say($, 'happy', pick((await lines($)).testPass), 'testPass')
+    } else if (isPush) await say($, 'happy', pick((await lines($)).pushed), 'pushed')
+    else if (/git commit/.test(cmd)) await say($, 'happy', pick((await lines($)).committed), 'committed')
 
     return ran
   })
 
   on('turn.complete', async ($, e, next) => {
     const f = await read($, face)
-    if (f.mood !== 'sad') await say($, 'idle', pick((await lines($)).done))
+    if (f.mood !== 'sad') await say($, 'idle', pick((await lines($)).done), 'done')
     return next(e)
   })
 
@@ -1311,7 +1311,7 @@ export const register: Register = on => {
               hotkey="p"
               plain
               onPress={async () => {
-                await say($, 'love', pick((await lines($)).pet))
+                await say($, 'love', pick((await lines($)).pet), 'pet')
               }}
             />
             <Text> </Text>
