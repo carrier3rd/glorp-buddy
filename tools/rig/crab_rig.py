@@ -22,8 +22,8 @@ TW, TH = 5, 10           # tile size in pixels (one terminal cell). v5 (Dec 3): 
                          # Windows Terminal is set to cellWidth 0.6 / cellHeight 1.2 em = 10 x 20 screen px, so
                          # each tile pixel is exactly 2 x 2 screen px (4 x 8 tiles gave 2.5 px and hairlines)
 SS = 8                   # sub-pixels per output pixel for the smooth render
-FAMILY = "GlorpTiles9"
-BASE = 0xE700            # each build numbers its tiles from its own base, so a stale font shows boxes, not wrong tiles   # a new family name per font build: Windows keeps an old font loaded until sign-out
+FAMILY = "GlorpTiles10"
+BASE = 0xE800            # each build numbers its tiles from its own base, so a stale font shows boxes, not wrong tiles   # a new family name per font build: Windows keeps an old font loaded until sign-out
 PALETTE = {0: (12, 12, 12), 1: (217, 119, 87), 2: (176, 86, 60), 3: (12, 12, 12), 4: (245, 242, 235)}  # eyes = Windows Terminal's black
 NAMES = {0: "empty", 1: "body", 2: "shade", 3: "dark", 4: "white"}
 BGRGB = (12, 12, 12)     # what "empty" looks like, for colour error only
@@ -140,7 +140,7 @@ def keepy_uppy(n=24):
     return out
 
 
-def build(out_dir, scales=(1.5, 2.0)):
+def build(out_dir, scales=(3.0, 3.5, 4.0)):
     import os
     os.makedirs(out_dir, exist_ok=True)
     poses = keepy_uppy()
@@ -149,7 +149,7 @@ def build(out_dir, scales=(1.5, 2.0)):
     for k in scales:
         frames, conflicts, cells_total = [], 0, 0
         for p in poses:
-            img = render(p, k, wu=14, hu=22, cx=7)
+            img = render(p, k, wu=14, hu=23, cx=7)   # 23: the ball clipped the top at 22
             H, W = img.shape
             rows = []
             for ty in range(0, H, TH):
@@ -175,7 +175,7 @@ def build(out_dir, scales=(1.5, 2.0)):
         anims[str(k)] = frames
         report[str(k)] = {"cells": f"{len(frames[0][0])} x {len(frames[0])}", "conflict_tiles": conflicts,
                           "tiles_seen": cells_total}
-    assert len(shapes) < 0xEF20 - BASE, "too many tiles for the safe range"
+    assert len(shapes) < 0xEE00 - BASE, "too many tiles: they would run into the placement-check glyphs at U+EE00"
     make_font(shapes, os.path.join(out_dir, FAMILY + ".ttf"))
     json.dump({"palette": {str(c): PALETTE[c] for c in PALETTE}, "tick_ms": 83, "anims": anims},
               open(os.path.join(out_dir, "frames.json"), "w"))
