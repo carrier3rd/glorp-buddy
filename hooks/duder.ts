@@ -102,9 +102,6 @@ const LOOP_ROWS = 9
 const LOOP_X0 = 20
 const FLAT_LOOP = ['.LLLLLL.', 'L......L', '.LLLLLL.'] // at art rows 5-7; a pixel at row 8, x 26, joins it to the rope
 
-// his four legs in the art: x of each (2 wide), art rows 27-30
-const LEGS = [4, 8, 14, 18]
-
 // reading and writing: an open book held in front of him (x 6-17, grid rows 24-26, whole characters of his body):
 // a blue cover (K) at the edges and spine, white pages (F), lines of ink (I)
 const BOOK = ['KFFFFKKFFFFK', 'KFIIFKKFIIFK', 'KFFFFKKFFFFK']
@@ -197,18 +194,33 @@ export const duderGrid = (f: Face, look: DuderLook): string[][] => {
     stamp(FLAT_LOOP, (m.lasso === 2 ? f.frame : f.frame >> 1) % 2 ? 22 : 24, 5 + PAD_TOP)
     stamp(['L'], 26, 8 + PAD_TOP)
   }
-  // his legs. Busy (editing, a shell command, an agent out): a scuttle, one pair of legs lifting, then the other.
-  // Happy: a tuck jump every 2 seconds, legs pulled up and his shadow on the ground. A lifted leg is the ad's leg
-  // with its lower two pixels gone, which never adds a colour to a character.
-  const lift = (legs: number[]) => {
-    for (const i of legs) for (const y of [29, 30]) for (const dx of [0, 1]) grid[y + PAD_TOP]![LEGS[i]! + dx] = '.'
+  // his arms (0.20.0; the scuttling legs and the jump are gone, at the owner's wish). In the ad his left arm is
+  // out low (x 0-3, art rows 20-23) and his right is raised, holding the rope (x 20-23, art rows 17-20). The left
+  // arm can lift to match the right one; on the crab, who holds no rope, the right arm can drop to match the left.
+  // An arm is 4x4 pixels of crab on its own characters, so moving it never adds a colour to one.
+  const arm = (x0: number, up: boolean) => {
+    for (let dx = 0; dx < 4; dx++) {
+      for (const y of [17, 18, 19]) grid[y + PAD_TOP]![x0 + dx] = up ? 'O' : '.'
+      for (const y of [21, 22, 23]) grid[y + PAD_TOP]![x0 + dx] = up ? '.' : 'O'
+    }
   }
+  const fr0 = f.frame
+  const greeting = f.act === 'hello' && (f.actAt === undefined || (fr0 - f.actAt + 960_000) % 960_000 < 12)
   const busy = f.act === 'code' || f.act === 'bash' || f.act === 'agent' || (!f.act && f.mood === 'code')
-  if (busy && t % 4 === 0) lift([0, 2])
-  if (busy && t % 4 === 2) lift([1, 3])
-  if (f.mood === 'happy' && t % 8 >= 2 && t % 8 <= 4) {
-    lift([0, 1, 2, 3])
-    for (let x = 6; x <= 17; x++) grid[31 + PAD_TOP]![x] = 'G' // his shadow
+  // waving hello, a wave now and then while idle, tapping away while busy, both arms up when happy or petted
+  const leftUp =
+    greeting ? fr0 % 2 === 0
+    : f.mood === 'happy' || f.mood === 'love' ? true
+    : busy ? fr0 % 2 === 0
+    : f.mood === 'idle' ? fr0 % 24 === 13 || fr0 % 24 === 15
+    : false
+  if (leftUp) arm(0, true)
+  if (look === 'crab') {
+    const rightDown =
+      busy ? fr0 % 2 === 0
+      : f.mood === 'happy' || f.mood === 'love' ? fr0 % 4 === 3
+      : f.mood === 'sad' || f.mood === 'sleep' || f.mood === 'read'
+    if (rightDown) arm(20, false)
   }
   const isBlink = f.blink && f.mood !== 'sleep' && f.mood !== 'happy' && f.mood !== 'love'
   const name = isBlink ? 'shut' : (m.eyes[f.frame % m.eyes.length] ?? 'idle')
