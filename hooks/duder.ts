@@ -95,31 +95,12 @@ const MOODS: Record<Mood, { eyes: string[]; lasso: number }> = {
 // space the art leaves empty, or on whole characters of his body, so no character ever needs a third colour.
 // Grid rows are art rows + 1 (the padding row).
 
-// the lasso spinning (0.19.0, real frames at 4 a second): the ad's loop, then the loop turning away (narrower,
-// narrower, edge-on), opening again into the ad's loop mirrored, and back: 12 frames. The turning loops are drawn
-// as ellipses of shrinking width in the ad loop's place (art rows 0-8, x 20-33). The rope below (art rows 9-16) is
-// the ad's and never moves.
+// the lasso spinning (0.19.1): the owner preferred the first draft's lasso to the 12-frame turn, so while it spins
+// the loop is that draft's flat loop, swapping between two places a frame (500ms) at a time over the ad's rope.
+// Held still, it is the ad's own loop. The rope below (art rows 9-16) is the ad's and never moves.
 const LOOP_ROWS = 9
 const LOOP_X0 = 20
-const ring = (halfWidth: number): string[] => {
-  const rows = Array.from({ length: LOOP_ROWS }, () => Array<string>(14).fill('.'))
-  if (halfWidth === 0) for (let y = 0; y < 8; y++) rows[y]![6] = 'L'
-  else
-    for (let a = 0; a < 96; a++) {
-      const x = Math.round(6.5 + halfWidth * Math.cos((a * Math.PI) / 48))
-      const y = Math.round(3.5 + 3.5 * Math.sin((a * Math.PI) / 48))
-      rows[y]![x] = 'L'
-    }
-  rows[8]![6] = 'L' // down to the rope
-  return rows.map(r => r.join(''))
-}
-const AD_LOOP = (): string[] => DUDER_AD_ART.slice(0, LOOP_ROWS).map(row => row.slice(LOOP_X0))
-const SPIN = (): (string[] | null)[] => {
-  const [mid, thin, edge] = [ring(5), ring(2.5), ring(0)]
-  const mirrored = AD_LOOP().map(row => [...row].reverse().join(''))
-  return [null, mid, thin, edge, thin, mid, mirrored, mid, thin, edge, thin, mid] // null: the ad's own loop
-}
-let spinFrames: (string[] | null)[] | undefined
+const FLAT_LOOP = ['.LLLLLL.', 'L......L', '.LLLLLL.'] // at art rows 5-7; a pixel at row 8, x 26, joins it to the rope
 
 // his four legs in the art: x of each (2 wide), art rows 27-30
 const LEGS = [4, 8, 14, 18]
@@ -205,19 +186,16 @@ export const duderGrid = (f: Face, look: DuderLook): string[][] => {
   DUDER_AD_ART.forEach((row, y) => [...row].forEach((c, x) => (grid[y + PAD_TOP]![x] = c)))
   for (const [x, y, c] of FIX) grid[y + PAD_TOP]![x] = c
   const m = MOODS[f.mood]
-  const t = f.frame * 2 + (f.sub ?? 0) // quarter seconds
-  if (f.act === 'pushed') return flying(t)
+  const t = f.frame * 2 // half-second frames (0.19.1: back from four frames a second, at the owner's wish)
+  if (f.act === 'pushed') return flying(f.frame)
   if (look === 'crab') {
     // hat and lasso off; the top of his head (art row 16, x 4-19), which the hat covered, filled in
     for (const row of grid) row.forEach((c, x) => (c === 'H' || c === 'B' || c === 'L') && (row[x] = '.'))
     for (let x = 4; x <= 19; x++) grid[16 + PAD_TOP]![x] = 'O'
   } else if (m.lasso) {
-    spinFrames ??= SPIN()
-    const loop = spinFrames[(m.lasso === 2 ? t : t >> 1) % spinFrames.length]
-    if (loop) {
-      for (let y = 0; y < LOOP_ROWS; y++) for (let x = LOOP_X0; x < W; x++) grid[y + PAD_TOP]![x] = '.'
-      stamp(loop, LOOP_X0, PAD_TOP)
-    }
+    for (let y = 0; y < LOOP_ROWS; y++) for (let x = LOOP_X0; x < W; x++) grid[y + PAD_TOP]![x] = '.'
+    stamp(FLAT_LOOP, (m.lasso === 2 ? f.frame : f.frame >> 1) % 2 ? 22 : 24, 5 + PAD_TOP)
+    stamp(['L'], 26, 8 + PAD_TOP)
   }
   // his legs. Busy (editing, a shell command, an agent out): a scuttle, one pair of legs lifting, then the other.
   // Happy: a tuck jump every 2 seconds, legs pulled up and his shadow on the ground. A lifted leg is the ad's leg
@@ -346,18 +324,18 @@ const POSES: Record<string, (stamp: Stamp, fr: number, t: number, top: Stamp) =>
     if (fr % 4 < 2) top(HEART, 3, 1)
   },
 }
-// the flying pose: its own drawing, not the ad's. t counts quarter seconds.
-const flying = (t: number): string[][] => {
+// the flying pose: its own drawing, not the ad's
+const flying = (fr: number): string[][] => {
   const grid = Array.from({ length: DUDER_H }, () => Array<string>(W).fill('.'))
   const put = (rows: string[], x0: number, y0: number) =>
     rows.forEach((row, dy) => [...row].forEach((c, dx) => c !== '.' && grid[y0 + dy]?.[x0 + dx] !== undefined && (grid[y0 + dy]![x0 + dx] = c)))
-  const bob = (t >> 1) % 2 ? 3 : 0 // up and down a character row
+  const bob = (fr >> 1) % 2 ? 3 : 0 // up and down a character row
   put(FLY_BODY, 2, 12 + bob)
-  put(CAPES[t % 2]!, 2, 9 + bob)
+  put(CAPES[fr % 2]!, 2, 9 + bob)
   put(['EE', 'EE'], 20, 13 + bob)
   put(['EE', 'EE'], 24, 13 + bob)
   // speed lines streaming past, above and below him
-  for (const [y, k] of [[3, 0], [27, 5], [30, 11]] as const) put(['TTTT'], (40 - ((t * 4 + k * 3) % 40)) - 6, y)
+  for (const [y, k] of [[3, 0], [27, 5], [30, 11]] as const) put(['TTTT'], (40 - ((fr * 6 + k * 3) % 40)) - 6, y)
   return grid
 }
 
