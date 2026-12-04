@@ -296,6 +296,53 @@ def main_devices():
     pack('popup', pf, ps, 4, 'Devices panel (e1f0641d): the ears-up crab rising from the bottom edge, then turning')
 
 
+# ------------------------------------------------------------------ the usage widget: the walk
+WALK_BOX = (175, 78, 335, 126)    # the strip above the usage bar the crab walks along (no hearts, no bar)
+WALK_PITCH = (2.45, 2.95)
+
+
+def walk_labels(a):
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    return np.where((r > 150) & (r - b > 70), 'O', '.')
+
+
+def notches_to_eyes(rows):
+    """His eyes here are panel-dark notches in his top edge: a background cell with body below it and body to its
+    left and right in the same row is an eye."""
+    out = [list(r) for r in rows]
+    for y in range(len(rows) - 2, -1, -1):          # bottom up: a notch two cells deep is all eye
+        r = rows[y]
+        for x, c in enumerate(r):
+            if c == '.' and out[y + 1][x] in 'OE' and 'O' in r[:x] and 'O' in r[x + 1:]:
+                out[y][x] = 'E'
+    return [''.join(r) for r in out]
+
+
+def walk(path, first, last):
+    fr = frames_of(path)
+    x0, y0, x1, y1 = WALK_BOX
+    Ls = [walk_labels(fr[i][0][y0:y1, x0:x1]) for i in range(first, last)]
+    e, p, _, _ = fit(Ls[::12], np.arange(WALK_PITCH[0], WALK_PITCH[1], 0.01))
+    print(f'  walk grid: pitch {p:.2f}, error {e / len(Ls[::12]):.4f}', file=sys.stderr)
+    nx, ny = int((x1 - x0) // p) - 1, int((y1 - y0) // p)
+    out = []
+    for L in Ls:
+        _, _, ox, oy = fit([L], [p])             # he travels: the phase is fitted on every frame
+        rows = notches_to_eyes(sample_cover(L, p, ox, oy, nx, ny, thr=0.5))
+        # in place: line every frame up on the left end of his top row (his back, which the legs don't move)
+        top = next(r for r in rows if 'O' in r)
+        sx = top.index('O')
+        lead = 6                                 # his arms stick out left of his back: keep room for them
+        out.append([('.' * max(0, lead - sx) + r[max(0, sx - lead):] + '.' * nx)[:nx] for r in rows])
+    return out, ticks([fr[i][1] for i in range(first, last)])
+
+
+def main_walk():
+    frames, seq = walk(UPLOADS / '21aa0574-image.gif', 48, 119)
+    pack('walk', pad(trim(frames), len(trim(frames)[0][0]), len(trim(frames)[0])), seq, 6,
+         'usage widget (21aa0574): the walk, frames 48-118, in place (his travel taken out), on his 2.7px grid')
+
+
 def main_studio():
     looks = studio(UPLOADS / '32889d3c-image.gif')
     trimmed = {k: trim(v[0]) for k, v in looks.items()}
@@ -313,3 +360,5 @@ if __name__ == '__main__':
         main_studio()
     if 'devices' in which:
         main_devices()
+    if 'walk' in which:
+        main_walk()
