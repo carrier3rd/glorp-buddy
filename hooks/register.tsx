@@ -4,7 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Face, Mood } from '../types'
 import { toHalfBlocks, toSextants, type Cell } from './cells'
 import { drawHolmes, HOLMES_LOOKS, HOLMES_SCHEMES, SCHEME_LABEL, type HolmesLook } from './holmes'
-import { drawDuder, DUDER_LOOKS, IMAGE_BOX, IMAGE_KEY, imageAt, NATIVE_HALF_LOOKS, type DuderLook } from './duder'
+import { drawDuder, DUDER_LOOKS, NATIVE_HALF_LOOKS, type DuderLook } from './duder'
 
 const face = atom({ plugin: 'glorp', key: 'face' } as const, {
   mood: 'idle',
@@ -17,18 +17,6 @@ const face = atom({ plugin: 'glorp', key: 'face' } as const, {
 const variant = atom({ plugin: 'glorp', key: 'variant' } as const, 0)
 // Holmes's colour scheme, an index into HOLMES_SCHEMES (`c` cycles it)
 const scheme = atom({ plugin: 'glorp', key: 'scheme' } as const, 0)
-// image mode (0.27.0): whether this terminal draws the crab as a real picture. 'probe' until the first blit answers:
-// a blit taken means 'on'; one refused because the Image draws its alt (Windows Terminal, no image support) means
-// 'off' for the rest of the session, and he goes back to his half blocks
-type ImageMode = 'probe' | 'on' | 'off'
-const imageMode = atom({ plugin: 'glorp', key: 'imageMode' } as const, 'probe' as ImageMode)
-// the site the band last drew the crab's Image in (its requestId), or none; and the alt refusals seen while probing
-let imageSite: string | undefined
-let imageDenies = 0
-// while probing, the terminal may not have answered its image query yet (the Image draws its alt meanwhile), so it
-// takes this many refusals in a row (2s of ticks) to decide it has no images; once a blit was taken, one is enough
-const PROBE_DENIES = 16
-const ALT_DENY = /^the Image draws its alt/
 
 // ------------------------------------------------------------------ the cat
 // The looks. Mogo and Claude are drawn by code (drawMogo, drawClaude); the cats are drawn in sextant pixels (grid),
@@ -1203,11 +1191,7 @@ async function tick($: EngineInterface, n: number) {
   const isHalf = n % 4 === 2 && shownName === 'dggL'
   if (isHalf && !isTyping) return void (await update($, face, g => ({ ...g, sub: 1 })))
   // the app crab (0.23.0) moves on every 125ms tick: sub counts the ticks within the frame
-  // image mode: the crab's picture is swapped by a blit, so no redraw between frames (see blitCrab)
-  if (isDuder(shownName) && imageSite !== undefined && n % 4 !== 0) {
-    await blitCrab($, shownName, 4 * f.frame + (n % 4))
-    if (!isTyping) return
-  } else if (NATIVE_HALF_LOOKS.includes(shownName) && n % 4 !== 0 && !isTyping) return void (await update($, face, g => ({ ...g, sub: n % 4 })))
+  if (NATIVE_HALF_LOOKS.includes(shownName) && n % 4 !== 0 && !isTyping) return void (await update($, face, g => ({ ...g, sub: n % 4 })))
   if (!isTyping && !isFrame && !isHalf) return
 
   let next: Face = isTyping ? { ...f, shown: Math.min(f.line.length, f.shown + 2) } : f
@@ -1221,28 +1205,6 @@ async function tick($: EngineInterface, n: number) {
     }
   }
   await update($, face, () => next)
-}
-
-// swaps the crab's Image to the picture of `tick`, and learns from the answer whether this terminal draws images
-async function blitCrab($: EngineInterface, look: DuderLook, tick: number) {
-  const requestId = imageSite
-  if (requestId === undefined) return
-  // a blit that throws (no surface attached, nothing beneath to answer it) tells nothing either way
-  const res = await $.ui.blit({ requestId, key: IMAGE_KEY, source: { png: imageAt(look, tick) } }).catch(() => undefined)
-  if (res === undefined) return
-  const mode = await read($, imageMode)
-  if (res.deny === undefined) {
-    imageDenies = 0
-    if (mode !== 'on') await update($, imageMode, () => 'on' as ImageMode)
-    return
-  }
-  // not mounted (a survey in the band, another look, a redraw under way) says nothing about the terminal
-  if (!ALT_DENY.test(res.deny) || mode === 'off') return
-  imageDenies += 1
-  if (mode === 'on' || imageDenies >= PROBE_DENIES) {
-    imageSite = undefined
-    await update($, imageMode, () => 'off' as ImageMode)
-  }
 }
 
 export const register: Register = on => {
@@ -1323,23 +1285,11 @@ export const register: Register = on => {
     const floats = LOOKS[f.mood].float
     const float = floats[f.frame % floats.length] ?? ''
     const isTyping = f.shown < f.line.length
-    // image mode: on the terminal, unless a blit already found it draws no images
-    const mode = await read($, imageMode)
-    const isImage = e.surface === 'terminal' && isDuder(v.name) && mode !== 'off'
-    if (isImage) imageSite = e.requestId
-    else if (imageSite === e.requestId) imageSite = undefined
-    const crab = (() => {
-      if (!isImage || e.surface !== 'terminal' || !isDuder(v.name)) return null // (the checks again narrow the surface and look)
-      const { Image } = $.ui.resolve(e)
-      const box = IMAGE_BOX[v.name]
-      const tick = 4 * f.frame + (f.sub ?? 0)
-      return <Image key={IMAGE_KEY} source={{ png: imageAt(v.name, tick) }} columns={box.columns} rows={box.rows} alt=" " />
-    })()
 
     return (
       <Box flexDirection="row">
         <Box flexDirection="column">
-          {crab ?? (e.surface === 'terminal' || NATIVE_HALF_LOOKS.includes(v.name) ? art : toHalfBlocks(art)).map((cells, i) => (
+          {(e.surface === 'terminal' || NATIVE_HALF_LOOKS.includes(v.name) ? art : toHalfBlocks(art)).map((cells, i) => (
             <Text key={`a${i}`}>
               {cells.map((c, j) => (
                 <Text key={`c${j}`} color={c.color} backgroundColor={c.bg}>
