@@ -12,7 +12,7 @@ and turn the GIF's frame times into a sequence on glorp's 125ms clock (the loop 
                        and his ears-up pose -> the pop-up hello (rising from the bottom edge, as in the capture)
     walk     21aa0574  the usage-widget crab: peeks up, stands, walks -> "walk" look (walk cycle in place)
 
-Run (from the repo root):  <python with Pillow + numpy> -I tools/extract_image_art.py [UPLOADS_DIR]
+Run (from the repo root):  <python with Pillow + numpy> -I tools/extract_image_art.py [UPLOADS_DIR or -] [studio devices walk]
 """
 import json
 import sys
@@ -23,7 +23,7 @@ from PIL import Image, ImageSequence
 
 ROOT = Path(__file__).resolve().parent.parent
 ART = ROOT / 'tools' / 'art'
-UPLOADS = Path(sys.argv[1]) if len(sys.argv) > 1 else Path('C:/Users/carri/.claude/uploads/34ba9e1f-887c-4b22-b654-6af82ff81fa4')
+UPLOADS = Path(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1] != '-' else Path('C:/Users/carri/.claude/uploads/34ba9e1f-887c-4b22-b654-6af82ff81fa4')
 TICK = 125
 # output palette (one letter each); '.' is transparent
 PAL = {'O': '#d97757', 'S': '#b5654a', 'E': '#000000', 'W': '#fffdf5', 'Y': '#d9a441', 'G': '#3aab7c',
@@ -194,6 +194,108 @@ def studio(path):
     return looks
 
 
+# ------------------------------------------------------------------ the Devices panel: clouds look and pop-up hello
+DEV_CLEAN = list(range(34, 48)) + list(range(0, 15))   # the panel at rest (the rest is the capture scrolling)
+DEV_POSE = 32                                          # the ears-up pose, clean
+DEV_BOX = (249, 54, 699, 232)                          # x0, y0, x1, y1: 40 of his pixels wide, crab in the middle
+DEV_PITCH = (5.55, 5.70)                               # half of his 11.24px pixel: his shaded side is half a pixel
+DEV_SKY = 9                                            # the frame whose two clouds are used (both whole)
+
+
+def dev_labels(a):
+    """O body, S his shaded side, '.' everything else (the panel, the clouds, his eyes: they are panel-dark)."""
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    crab = (r > 150) & (r - b > 70)
+    return np.where(crab & (r < 203), 'S', np.where(crab, 'O', '.'))
+
+
+def holes_to_eyes(rows):
+    """Background cells the outside can't reach (4-connected) are his eyes: they are as dark as the panel."""
+    h, w = len(rows), len(rows[0])
+    seen = [[False] * w for _ in range(h)]
+    stack = [(x, y) for y in range(h) for x in (0, w - 1)] + [(x, y) for x in range(w) for y in (0, h - 1)]
+    while stack:
+        x, y = stack.pop()
+        if 0 <= x < w and 0 <= y < h and not seen[y][x] and rows[y][x] == '.':
+            seen[y][x] = True
+            stack += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    return [''.join('E' if c == '.' and not seen[y][x] else c for x, c in enumerate(r)) for y, r in enumerate(rows)]
+
+
+def cloud_mask(a):
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    m = ((np.abs(r - g) < 10) & (np.abs(g - b) < 10) & (r > 45) & (r < 200)).astype(float)
+    # the capture's texture is fine stripes: blur over 7 x 7 px so the cloud reads as one shape
+    k = 7
+    c = np.pad(m, ((k // 2 + 1, k // 2), (k // 2 + 1, k // 2))).cumsum(0).cumsum(1)
+    box = c[k:, k:] - c[:-k, k:] - c[k:, :-k] + c[:-k, :-k]
+    return box / (k * k) > 0.25
+
+
+def devices(path):
+    fr = frames_of(path)
+    x0, y0, x1, y1 = DEV_BOX
+    crop = lambda i: fr[i][0][y0:y1, x0:x1]
+    e, p, ox, oy = fit([dev_labels(crop(40)), dev_labels(crop(6))], np.arange(DEV_PITCH[0], DEV_PITCH[1], 0.01))
+    print(f'  devices grid: pitch {p:.2f}, phase {ox:.2f},{oy:.2f}, error {e / 2:.4f}', file=sys.stderr)
+    nx, ny = int((x1 - x0 - ox) // p), int((y1 - y0 - oy) // p)
+    crab_at = lambda i: holes_to_eyes(sample(dev_labels(crop(i)), p, ox, oy, nx, ny))
+    # the sky: the two clouds of one frame, kept still (in the capture they drift and the clean frames jump), the
+    # left one moved in next to him so both fit in the picture; dithered in a light/dark grey checker
+    a = fr[DEV_SKY][0][y0:y1]
+    gx0 = ox + x0 - p * np.ceil((ox + x0) / p)           # the same grid over the whole panel width
+    # (on his whole-pixel grid, twice the cell, like the capture's blocky clouds; then back to cells)
+    big = sample_cover(np.where(cloud_mask(a), 'L', '.'), 2 * p, gx0, oy, int((a.shape[1] - gx0) // (2 * p)), ny // 2 + 1, thr=0.5)
+    full = [''.join(c * 2 for c in big[y // 2]) for y in range(ny)]
+    cols = [any(r[i] != '.' for r in full) for i in range(len(full[0]))]
+    runs, i = [], 0
+    while i < len(cols):
+        if cols[i]:
+            j = i
+            while j < len(cols) and cols[j]:
+                j += 1
+            runs.append((i, j))
+            i = j
+        else:
+            i += 1
+    runs = [r for r in runs if r[1] - r[0] > 6][:2]      # the two clouds (left, right)
+    sky = [['.'] * nx for _ in range(ny)]
+    places = [2, nx - (runs[1][1] - runs[1][0]) - 2]      # left cloud at the left edge, right one at the right
+    for (c0, c1), at in zip(runs, places):
+        for y in range(ny):
+            for x in range(c0, c1):
+                if full[y][x] != '.' and 0 <= at + x - c0 < nx:
+                    sky[y][at + x - c0] = 'L' if (at + x - c0 + y) % 2 == 0 else 'D'
+    clouds_frames = []
+    for i in DEV_CLEAN:
+        crab = crab_at(i)
+        clouds_frames.append([''.join(c if c != '.' else k for c, k in zip(cr, sr)) for cr, sr in zip(crab, sky)])
+    clouds_seq = ticks([fr[i][1] for i in DEV_CLEAN])
+    # the pop-up: the ears-up pose rises from the bottom edge with the capture's own easing (his distance from
+    # where he settles in frames 26-32: 91, 45, 25, 11, 2, 0 px = 16, 8, 4, 2, 0 cells), holds, then turns into
+    # the walking crab (frames 34-41)
+    # (in that frame the capture has scrolled 136px down: the same box lower, its grid phase fitted again)
+    a = fr[DEV_POSE][0][y0 + 136:y1 + 136, x0:x1]
+    _, _, pox, poy = fit([dev_labels(a)], [p])
+    pose = trim([holes_to_eyes(sample(dev_labels(a), p, pox, poy, nx, ny))])[0]
+    walk = trim([crab_at(i) for i in range(34, 42)])
+    w = max(len(pose[0]), len(walk[0][0]))
+    h = max(len(pose), len(walk[0]))
+    pose_p = pad([pose], w, h)[0]
+    rise = []
+    for d in (h, 16, 8, 4, 2, 0, 0, 0, 0):
+        rise.append(['.' * w] * d + pose_p[:h - d] if d < h else ['.' * w] * h)
+    popup = rise + pad(walk, w, h)
+    return (clouds_frames, clouds_seq), (popup, ticks([120] * len(popup)))
+
+
+def main_devices():
+    (cf, cs), (pf, ps) = devices(UPLOADS / 'e1f0641d-image.gif')
+    pack('clouds', cf, cs, 4, 'Devices panel (e1f0641d, 120ms take): the crab turning under two dithered clouds, '
+         'on his 5.62px half-pixel grid')
+    pack('popup', pf, ps, 4, 'Devices panel (e1f0641d): the ears-up crab rising from the bottom edge, then turning')
+
+
 def main_studio():
     looks = studio(UPLOADS / '32889d3c-image.gif')
     trimmed = {k: trim(v[0]) for k, v in looks.items()}
@@ -206,4 +308,8 @@ def main_studio():
 
 if __name__ == '__main__':
     ART.mkdir(exist_ok=True)
-    main_studio()
+    which = sys.argv[2:] or ['studio', 'devices', 'walk']
+    if 'studio' in which:
+        main_studio()
+    if 'devices' in which:
+        main_devices()
