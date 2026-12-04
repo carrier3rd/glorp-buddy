@@ -7,7 +7,8 @@
 import type { Face } from '../types'
 import type { Cell } from './cells'
 import { APP_FRAMES, APP_PALETTE, APP_SEQ, APP_TICKS } from './appcrab_frames'
-import { SOCCER_FRAMES, SOCCER_PALETTE, SOCCER_SEQ, SOCCER_TICKS } from './soccer_frames'
+import { SOCCER_SEQ, SOCCER_TICKS } from './soccer_frames'
+import { SOCCER_TILES } from './soccer_tiles'
 
 // looks only ever go at the end, so a saved look keeps its meaning
 export const DUDER_LOOKS = ['app', 'soccer'] as const
@@ -50,29 +51,23 @@ export const drawAppCrab = (f: Face): Cell[][] => {
   })
 }
 
-// ------------------------------------------------------------------ keepy-uppy (0.24.0)
-// The crab juggling a ball, from the Claude desktop app (hooks/soccer_frames.ts): 13 frames, 375ms each (the GIF's
-// 330ms on the 125ms clock). His pixels here are on the app's half-pixel grid, so each is one half block: two pixels
-// a character, one above the other (top colour and bottom colour), square on screen. 33 x 11 characters.
+// ------------------------------------------------------------------ keepy-uppy (0.24.0; tile font 0.29.0)
+// The crab juggling a ball, from the Claude desktop app (hooks/soccer_frames.ts), timed by SOCCER_SEQ/TICKS on the
+// 125ms clock. Since 0.29.0 (owner, Dec 3 2026) it is drawn in GlorpTiles18 font tiles (hooks/soccer_tiles.ts, made
+// by tools/make_soccer_tiles.py): each terminal cell is a 5 x 10 pixel tile of the 1:1 art, two colours a cell, 14 x 6
+// cells. It needs that font after Cascadia Mono in Windows Terminal (cellWidth 0.6, cellHeight 1.2); without it the
+// tiles show as boxes.
 export const drawSoccer = (f: Face): Cell[][] => {
-  const art = SOCCER_FRAMES[soccerFrameAt(4 * f.frame + (f.sub ?? 0))]!
-  const rows: Cell[][] = []
-  for (let y = 0; y < art.length; y += 2) {
+  const frame = SOCCER_TILES[soccerFrameAt(4 * f.frame + (f.sub ?? 0))]!
+  return frame.map(row => {
     const cells: Cell[] = []
-    for (let x = 0; x < art[y]!.length; x++) {
-      const top = art[y]![x] === '.' ? undefined : SOCCER_PALETTE[art[y]![x]!]
-      const bot = art[y + 1]?.[x] === undefined || art[y + 1]![x] === '.' ? undefined : SOCCER_PALETTE[art[y + 1]![x]!]
-      const cell: Cell =
-        !top && !bot ? { ch: ' ' }
-        : !top ? { ch: '▄', color: bot }
-        : top === bot || !bot ? (top === bot ? { ch: '█', color: top } : { ch: '▀', color: top })
-        : { ch: '▀', color: top, bg: bot }
+    for (const [cp, fg, bg] of row) {
+      const cell: Cell = cp === 0x20 ? { ch: ' ', ...(bg ? { bg } : {}) } : { ch: String.fromCodePoint(cp), color: fg, ...(bg ? { bg } : {}) }
       const last = cells[cells.length - 1]
-      if (last && last.color === cell.color && last.bg === cell.bg && last.ch[0] === cell.ch) last.ch += cell.ch
+      if (last && last.color === cell.color && last.bg === cell.bg) last.ch += cell.ch
       else cells.push(cell)
     }
-    rows.push(cells)
-  }
-  return rows
+    return cells
+  })
 }
 

@@ -4,6 +4,7 @@ import type { Face } from '../types'
 import { appFrameAt, drawAppCrab, drawDuder, drawSoccer, soccerFrameAt, DUDER_LOOKS, NATIVE_HALF_LOOKS } from '../hooks/duder'
 import { APP_FRAMES, APP_SEQ, APP_TICKS } from '../hooks/appcrab_frames'
 import { SOCCER_FRAMES, SOCCER_SEQ } from '../hooks/soccer_frames'
+import { SOCCER_TILES } from '../hooks/soccer_tiles'
 
 const face = (tick: number): Face => ({ mood: 'idle', line: '', blink: false, since: 0, shown: 0, frame: tick >> 2, sub: tick % 4 })
 
@@ -32,15 +33,17 @@ test("the app crab plays the app's 36 frames, 17 x 12 pixels, each pixel two ful
   expect(drawDuder(face(5), 'app')).toEqual(drawAppCrab(face(5)))
 })
 
-test("keepy-uppy: the desktop app's 13 frames with two in-betweens each, 33 x 22 pixels in half blocks, 125ms a frame", () => {
+test("keepy-uppy: the desktop app's 13 frames with two in-betweens each, 33 x 22 pixels as 14 x 6 font tiles, 125ms a frame", () => {
   expect(SOCCER_SEQ.length).toBe(39)
   for (const fr of SOCCER_FRAMES) {
     expect(fr.length).toBe(22)
     expect(new Set(fr.map(r => r.length))).toEqual(new Set([33]))
   }
+  // 0.29.0: drawn in GlorpTiles18 font tiles, one tile frame per source frame, 14 x 6 cells
+  expect(SOCCER_TILES.length).toBe(SOCCER_FRAMES.length)
   const art = drawSoccer(face(0))
-  expect(art.length).toBe(11)
-  expect(new Set(art.map(cells => cells.reduce((n, c) => n + c.ch.length, 0)))).toEqual(new Set([33]))
+  expect(art.length).toBe(6)
+  expect(new Set(art.map(cells => cells.reduce((n, c) => n + c.ch.length, 0)))).toEqual(new Set([14]))
   // a new picture on every tick while the ball is in the air
   for (let t = 0; t < 30; t++) expect(soccerFrameAt(t + 1)).not.toBe(soccerFrameAt(t))
   // the app's own frames sit every third tick; the ball is in each of the first eleven
