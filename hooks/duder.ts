@@ -4,11 +4,11 @@
 // half-block pixels on every surface (NATIVE_HALF_LOOKS) and move on the 125ms clock (`sub` counts the ticks within
 // the half-second frame). 0.26.0: the cowboy duder, the plain crab and the six costumes (0.17.0-0.22.0) are gone at
 // the owner's word ("scrap any of the old ones you made like yesterday").
-import type { Face } from '../types'
+import type { Face, Mood } from '../types'
 import type { Cell } from './cells'
 import { APP_FRAMES, APP_PALETTE, APP_SEQ, APP_TICKS } from './appcrab_frames'
 import { SOCCER_FRAMES, SOCCER_PALETTE, SOCCER_SEQ, SOCCER_TICKS } from './soccer_frames'
-import { IMAGE_FRAMES, IMAGE_INDEX } from './image_frames'
+import { IMAGE_BOX, IMAGE_FRAMES, IMAGE_SEQ } from './image_frames'
 
 // looks only ever go at the end, so a saved look keeps its meaning
 export const DUDER_LOOKS = ['app', 'soccer'] as const
@@ -78,18 +78,33 @@ export const drawSoccer = (f: Face): Cell[][] => {
 }
 
 
-// ------------------------------------------------------------------ image mode (0.27.0)
-// Where the terminal draws real pictures (kitty, Ghostty, iTerm2 3.5+), the crab is one keyed `Image` of his own
-// frames as PNGs (hooks/image_frames.ts, made by tools/make_image_frames.py: each pixel 8 x 8, nearest neighbour,
-// transparent), about 14 columns wide, and the 125ms clock swaps its picture with `$.ui.blit` instead of drawing the
-// band again. Elsewhere (Windows Terminal) he stays in half blocks exactly as before. A terminal cell is about 1:2,
-// so the box keeps his shape: app 17 x 12 pixels in 14 x 5 cells, soccer 33 x 22 in 15 x 5.
+// ------------------------------------------------------------------ image mode (0.27.0, new looks 0.28.0)
+// Where the terminal draws real pictures (kitty, Ghostty, iTerm2 3.5+), the crab is one keyed `Image` of PNG frames
+// (hooks/image_frames.ts, made by tools/make_image_frames.py) and the 125ms clock swaps its picture with `$.ui.blit`
+// instead of drawing the band again. Elsewhere (Windows Terminal) he stays in half blocks exactly as before.
+// 0.28.0: image mode has its own looks (owner, Dec 3 2026): at rest he shows the style picked with `s`
+// (IMAGE_STYLES); while a mood is on he shows its animation from the mascot studio sheet (IMAGE_MOOD); and a new
+// session opens with him popping up from the bottom edge (POPUP), once, before the style takes over.
 export const IMAGE_KEY = 'crab'
-export const IMAGE_BOX: Record<DuderLook, { columns: number; rows: number }> = {
-  app: { columns: 14, rows: 5 },
-  soccer: { columns: 15, rows: 5 },
+export const IMAGE_STYLES = ['laptop', 'soccer_turn', 'clouds', 'walk'] as const
+export type ImageStyle = (typeof IMAGE_STYLES)[number]
+export const POPUP = 'popup'
+export const IMAGE_MOOD: Record<Mood, string | undefined> = {
+  idle: undefined, think: 'mood_thinking', read: 'mood_reading', code: 'mood_writing', test: 'mood_commands',
+  happy: 'mood_greeting', love: 'mood_greeting', sleep: 'mood_asleep', sad: 'mood_error', shock: 'mood_error',
 }
-// the PNG (base64) shown at a 125ms tick
-export const imageAt = (look: DuderLook, tick: number): string =>
-  look === 'soccer' ? IMAGE_FRAMES.soccer![IMAGE_INDEX.soccer![soccerFrameAt(tick)]!]!
-  : IMAGE_FRAMES.app![IMAGE_INDEX.app![appFrameAt(tick)]!]!
+// the style a tile look maps to, the first time image mode is seen (app crab -> laptop, keepy-uppy -> soccer_turn)
+export const styleOfLook = (look: DuderLook): ImageStyle => (look === 'soccer' ? 'soccer_turn' : 'laptop')
+export const isImageStyle = (s: string): s is ImageStyle => (IMAGE_STYLES as readonly string[]).includes(s)
+export const popupTicks = (): number => IMAGE_SEQ[POPUP]!.length
+// which picture he shows: the pop-up while it plays (`sincePopup` ticks since the session opened), else the mood's
+// animation, else the style
+export const imageLookOf = (mood: Mood, style: ImageStyle, sincePopup: number): string =>
+  sincePopup >= 0 && sincePopup < popupTicks() ? POPUP : (IMAGE_MOOD[mood] ?? style)
+export const imageBox = (look: string): { columns: number; rows: number } => IMAGE_BOX[look] ?? IMAGE_BOX.laptop!
+// the PNG (base64) a look shows at a 125ms tick (looping; the pop-up is only ever asked for while it plays)
+export const imageAt = (look: string, tick: number): string => {
+  const seq = IMAGE_SEQ[look] ?? IMAGE_SEQ.laptop!
+  const frames = IMAGE_FRAMES[look] ?? IMAGE_FRAMES.laptop!
+  return frames[seq[((tick % seq.length) + seq.length) % seq.length]!]!
+}

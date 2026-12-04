@@ -4,7 +4,10 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Face, Mood } from '../types'
 import { toHalfBlocks, toSextants, type Cell } from './cells'
 import { drawHolmes, HOLMES_LOOKS, HOLMES_SCHEMES, SCHEME_LABEL, type HolmesLook } from './holmes'
-import { drawDuder, DUDER_LOOKS, IMAGE_BOX, IMAGE_KEY, imageAt, NATIVE_HALF_LOOKS, type DuderLook } from './duder'
+import {
+  drawDuder, DUDER_LOOKS, IMAGE_KEY, IMAGE_STYLES, imageAt, imageBox, imageLookOf, isImageStyle, NATIVE_HALF_LOOKS,
+  styleOfLook, type DuderLook, type ImageStyle,
+} from './duder'
 
 const face = atom({ plugin: 'glorp', key: 'face' } as const, {
   mood: 'idle',
@@ -29,6 +32,13 @@ let imageDenies = 0
 // takes this many refusals in a row (2s of ticks) to decide it has no images; once a blit was taken, one is enough
 const PROBE_DENIES = 16
 const ALT_DENY = /^the Image draws its alt/
+// image mode's own style (0.28.0), cycled by `s` while he is a picture; '' until picked (then the tile look's match)
+const imageStyle = atom({ plugin: 'glorp', key: 'imageStyle' } as const, '' as string)
+// the tick the session opened at (the pop-up plays from there), and the look the band last drew his Image in: a
+// blit only swaps the picture, so a new look (another box) waits for a redraw
+let popupFrom = Number.NEGATIVE_INFINITY
+let imageShown: string | undefined
+const styleNow = (saved: string, look: DuderLook): ImageStyle => (isImageStyle(saved) ? saved : styleOfLook(look))
 
 // ------------------------------------------------------------------ the cat
 // The looks. Mogo and Claude are drawn by code (drawMogo, drawClaude); the cats are drawn in sextant pixels (grid),
@@ -1205,7 +1215,11 @@ async function tick($: EngineInterface, n: number) {
   // the app crab (0.23.0) moves on every 125ms tick: sub counts the ticks within the frame
   // image mode: the crab's picture is swapped by a blit, so no redraw between frames (see blitCrab)
   if (isDuder(shownName) && imageSite !== undefined && n % 4 !== 0) {
-    await blitCrab($, shownName, 4 * f.frame + (n % 4))
+    const t = 4 * f.frame + (n % 4)
+    const look = imageLookOf(f.mood, styleNow(await read($, imageStyle), shownName), t - popupFrom)
+    // another look (the pop-up ending, a new mood) has another box: draw the band again instead of blitting
+    if (look !== imageShown) return void (await update($, face, g => ({ ...g, sub: n % 4 })))
+    await blitCrab($, look, t)
     if (!isTyping) return
   } else if (NATIVE_HALF_LOOKS.includes(shownName) && n % 4 !== 0 && !isTyping) return void (await update($, face, g => ({ ...g, sub: n % 4 })))
   if (!isTyping && !isFrame && !isHalf) return
@@ -1224,7 +1238,7 @@ async function tick($: EngineInterface, n: number) {
 }
 
 // swaps the crab's Image to the picture of `tick`, and learns from the answer whether this terminal draws images
-async function blitCrab($: EngineInterface, look: DuderLook, tick: number) {
+async function blitCrab($: EngineInterface, look: string, tick: number) {
   const requestId = imageSite
   if (requestId === undefined) return
   // a blit that throws (no surface attached, nothing beneath to answer it) tells nothing either way
@@ -1259,6 +1273,10 @@ export const register: Register = on => {
       await $.store.set('variant', at)
       await $.store.set(key, true)
     }
+    const savedStyle = String((await $.store.get('crabImageStyle')) ?? '')
+    await update($, imageStyle, () => (isImageStyle(savedStyle) ? savedStyle : ''))
+    // image mode opens with the pop-up, from this tick
+    popupFrom = 4 * (await read($, face)).frame
     await greet($, 'idle')
 
     let n = 0
@@ -1328,13 +1346,17 @@ export const register: Register = on => {
     const isImage = e.surface === 'terminal' && isDuder(v.name) && mode !== 'off'
     if (isImage) imageSite = e.requestId
     else if (imageSite === e.requestId) imageSite = undefined
+    const style = isDuder(v.name) ? styleNow(await read($, imageStyle), v.name) : undefined
     const crab = (() => {
-      if (!isImage || e.surface !== 'terminal' || !isDuder(v.name)) return null // (the checks again narrow the surface and look)
+      if (!isImage || e.surface !== 'terminal' || !isDuder(v.name) || !style) return null // (the checks again narrow the surface and look)
       const { Image } = $.ui.resolve(e)
-      const box = IMAGE_BOX[v.name]
       const tick = 4 * f.frame + (f.sub ?? 0)
-      return <Image key={IMAGE_KEY} source={{ png: imageAt(v.name, tick) }} columns={box.columns} rows={box.rows} alt=" " />
+      const look = imageLookOf(f.mood, style, tick - popupFrom)
+      imageShown = look
+      const box = imageBox(look)
+      return <Image key={IMAGE_KEY} source={{ png: imageAt(look, tick) }} columns={box.columns} rows={box.rows} alt=" " />
     })()
+    if (!crab) imageShown = undefined
 
     return (
       <Box flexDirection="row">
@@ -1390,10 +1412,21 @@ export const register: Register = on => {
             {buddy.looks.length > 1 ? (
               <Button
                 key="style"
-                label={`style: ${v.name}`}
+                label={`style: ${crab && style ? style : v.name}`}
                 hotkey="s"
                 plain
                 onPress={async () => {
+                  // as a picture, the crab cycles image mode's own styles; his half-block looks stay as they were
+                  const mode = await read($, imageMode)
+                  const shownName = await shownLook($)
+                  if (mode !== 'off' && isDuder(shownName) && imageSite !== undefined) {
+                    const now = styleNow(await read($, imageStyle), shownName)
+                    const nextStyle = IMAGE_STYLES[(IMAGE_STYLES.indexOf(now) + 1) % IMAGE_STYLES.length]!
+                    await update($, imageStyle, () => nextStyle)
+                    await $.store.set('crabImageStyle', nextStyle)
+                    await say($, 'idle', pick((await lines($)).restyle))
+                    return
+                  }
                   const shown = buddyOf(await shownLook($))
                   const at = shown.looks.indexOf(await shownLook($))
                   const look = shown.looks[(at + 1) % shown.looks.length]!
