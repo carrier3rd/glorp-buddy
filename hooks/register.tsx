@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Face, Mood } from '../types'
-import { toHalfBlocks, toMono } from './cells'
+import { toCompact, toHalfBlocks, toMono } from './cells'
 import { HOLMES_SCHEMES, SCHEME_LABEL } from './holmes'
 import { NATIVE_HALF_LOOKS } from './duder'
 import {
@@ -158,8 +158,14 @@ export const register: Register = (on, options) => {
     const sextants = e.surface === 'terminal' && !halfBlocksEverywhere
     const mono = colourSetting === 'one colour' || (colourSetting === 'auto' && colourless && e.surface === 'terminal')
     const nativeHalf = NATIVE_HALF_LOOKS.includes(v.name)
-    const drawn = drawCat(f, v, schemeAt, e.surface === 'terminal' && soccerTileFont && !mono)
-    const art = mono
+    const tiles = e.surface === 'terminal' && soccerTileFont && !mono
+    const drawn = drawCat(f, v, schemeAt, tiles)
+    // 0.32.0: a crab taller than the band (full screen in a short terminal) is redrawn in sextants at two thirds the
+    // height, rather than cut off by the band's scroll window
+    const compact = sextants && nativeHalf && !(tiles && v.name === 'soccer') && drawn.length > e.props.maxRows
+    const art = compact
+      ? mono ? toMono(toCompact(drawn), 'sextant', 'sextant') : toCompact(drawn)
+      : mono
       ? toMono(drawn, nativeHalf ? 'half' : 'sextant', sextants && !nativeHalf ? 'sextant' : 'half')
       : sextants || nativeHalf ? drawn : toHalfBlocks(drawn)
     // the buddy's look last picked with `s` (glorpLook, holmesLook)
@@ -171,7 +177,8 @@ export const register: Register = (on, options) => {
 
     return (
       <Box flexDirection="row">
-        <Box flexDirection="column">
+        {/* the art never shrinks: a squeezed row would wrap and break the drawing; the speech column gives way */}
+        <Box flexDirection="column" flexShrink={0}>
           {art.map((cells, i) => (
             <Text key={`a${i}`}>
               {cells.map((c, j) => (

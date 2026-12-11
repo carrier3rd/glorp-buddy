@@ -98,3 +98,32 @@ test('auto colour keeps the colours in an ordinary terminal', async ($, on) => {
   expect((await colouredArt(ui)).length).toBeGreaterThan(0)
   await ui.unmount()
 })
+
+// 0.32.0: Claude Code full screen in a short terminal leaves the band maybe 8-9 rows; the soccer crab (11 rows in half
+// blocks) used to be cut off by the band's scroll window. Too short, it is redrawn in sextants at 8 rows
+test('a crab taller than the band is drawn smaller in sextants instead of being cut off', async ($, on) => {
+  await monoStart($, on, { TERM: 'xterm-256color' })
+  // the art's rows come first, each a Text as wide as the drawing (its coloured runs, also Texts, are narrower)
+  const artRows = async (ui: any): Promise<string[]> => {
+    const texts: string[] = (await ui.findAll({ type: 'Text' })).map((t: any) => [...(t.text ?? '')].length > 0 ? t.text : '')
+    const width = [...(texts[0] ?? '')].length
+    return texts.filter(t => [...t].length === width)
+  }
+  const toSoccer = async (ui: any) => {
+    for (let i = 0; i < 8 && !String((await ui.find({ key: 'buddy' }))?.props.label).endsWith('crab'); i++) await ui.press({ key: 'buddy' })
+    for (let i = 0; i < 3 && !String((await ui.find({ key: 'style' }))?.props.label).endsWith('soccer'); i++) await ui.press({ key: 'style' })
+    expect(String((await ui.find({ key: 'style' }))?.props.label)).toBe('style: soccer')
+  }
+  const short = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, maxRows: 9 } })
+  await toSoccer(short)
+  const small = await artRows(short)
+  expect(small.length).toBeLessThanOrEqual(9)
+  expect(SEXTANT.test(small.join('\n'))).toBe(true)
+  await short.unmount()
+
+  const tall = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, maxRows: 20 } })
+  const full = await artRows(tall)
+  expect(full.length).toBeGreaterThanOrEqual(11) // a blank row whose one run fills it counts twice
+  expect(SEXTANT.test(full.join('\n'))).toBe(false)
+  await tall.unmount()
+})

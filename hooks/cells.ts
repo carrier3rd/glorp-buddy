@@ -214,3 +214,16 @@ export const toMono = (art: Cell[][], from: 'sextant' | 'half', to: 'sextant' | 
   }
   return rows
 }
+
+// ------------------------------------------------------------------ compact (0.32.0)
+// Half-block art (the crabs) redrawn in sextants for a band too short for it (Claude Code full screen in a short
+// terminal caps the band at half the rows, so the 11-row soccer crab was cut off). Sextant pixels are a third taller
+// than wide, so every third column is drawn twice: same proportions, every pixel kept, two thirds of the rows
+// (33x11 characters -> 22x8). Coarser shading: a character still holds two colours.
+export const toCompact = (art: Cell[][]): Cell[][] => {
+  const px = pixelsOf(art, 'half')
+  const H = px.length
+  const W = Math.max(0, ...px.map(r => r.length))
+  const W2 = Math.ceil((W * 4) / 3)
+  return toSextants(W2, H, (x, y) => px[y]?.[Math.floor((x * 3) / 4)])
+}
