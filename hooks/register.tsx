@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Face, Mood } from '../types'
-import { toHalfBlocks, toSextants, type Cell } from './cells'
+import { toHalfBlocks, toMono, toSextants, type Cell } from './cells'
 import { drawHolmes, HOLMES_LOOKS, HOLMES_SCHEMES, SCHEME_LABEL, type HolmesLook } from './holmes'
 import { drawDuder, DUDER_LOOKS, NATIVE_HALF_LOOKS, type DuderLook } from './duder'
 
@@ -1213,7 +1213,19 @@ export const register: Register = (on, options) => {
   // GlorpTiles18 font tiles, only for a terminal with that font installed (the owner's PC)
   const halfBlocksEverywhere = options?.art === 'half blocks'
   const soccerTileFont = options?.soccerTileFont === true
+  // `colour` (0.31.0): "one colour" draws every buddy in the terminal's own text colour; "auto" (the default) does
+  // that where the terminal says it shows no colour (NO_COLOR set, FORCE_COLOR=0, TERM=dumb), read at session start
+  const colourSetting = String(options?.colour ?? 'auto')
+  let colourless = false
   on('session.start', async ($, e, next) => {
+    // an environment the engine won't read (or a host without one) counts as colour: never let it stop the start
+    const safe = (p: Promise<string | undefined>) => p.then(v => v ?? '', () => '')
+    const [noColor, forceColor, term] = await Promise.all([
+      safe($.env.get('NO_COLOR')),
+      safe($.env.get('FORCE_COLOR')),
+      safe($.env.get('TERM')),
+    ])
+    colourless = noColor !== '' || forceColor === '0' || term === 'dumb'
     const savedVariant = Number((await $.store.get('variant')) ?? 0)
     await update($, variant, () => (Number.isFinite(savedVariant) ? savedVariant : 0))
     const savedScheme = (HOLMES_SCHEMES as readonly string[]).indexOf(String((await $.store.get('holmesScheme')) ?? ''))
@@ -1284,7 +1296,12 @@ export const register: Register = (on, options) => {
     const buddy = buddyOf(v.name)
     const schemeAt = await read($, scheme)
     const sextants = e.surface === 'terminal' && !halfBlocksEverywhere
-    const art = drawCat(f, v, schemeAt, e.surface === 'terminal' && soccerTileFont)
+    const mono = colourSetting === 'one colour' || (colourSetting === 'auto' && colourless && e.surface === 'terminal')
+    const nativeHalf = NATIVE_HALF_LOOKS.includes(v.name)
+    const drawn = drawCat(f, v, schemeAt, e.surface === 'terminal' && soccerTileFont && !mono)
+    const art = mono
+      ? toMono(drawn, nativeHalf ? 'half' : 'sextant', sextants && !nativeHalf ? 'sextant' : 'half')
+      : sextants || nativeHalf ? drawn : toHalfBlocks(drawn)
     // the buddy's look last picked with `s` (glorpLook, holmesLook)
     const lookKey = (name: string) => `${name}Look`
     const floatColor = f.mood === 'shock' ? 'cyan' : f.mood === 'love' ? '#ff4d6d' : 'gray'
@@ -1295,7 +1312,7 @@ export const register: Register = (on, options) => {
     return (
       <Box flexDirection="row">
         <Box flexDirection="column">
-          {(sextants || NATIVE_HALF_LOOKS.includes(v.name) ? art : toHalfBlocks(art)).map((cells, i) => (
+          {art.map((cells, i) => (
             <Text key={`a${i}`}>
               {cells.map((c, j) => (
                 <Text key={`c${j}`} color={c.color} backgroundColor={c.bg}>
@@ -1306,7 +1323,7 @@ export const register: Register = (on, options) => {
           ))}
         </Box>
         <Box flexDirection="column" paddingLeft={1}>
-          <Text color={floatColor}>{float || ' '}</Text>
+          <Text color={mono ? undefined : floatColor}>{float || ' '}</Text>
           <Text> </Text>
           <Text>
             <Text dimColor>{'< '}</Text>
@@ -1366,8 +1383,8 @@ export const register: Register = (on, options) => {
                 }}
               />
             ) : null}
-            {isHolmes(v.name) ? <Text key="gap2"> </Text> : null}
-            {isHolmes(v.name) ? (
+            {isHolmes(v.name) && !mono ? <Text key="gap2"> </Text> : null}
+            {isHolmes(v.name) && !mono ? (
               <Button
                 key="colours"
                 label={`colours: ${SCHEME_LABEL[HOLMES_SCHEMES[schemeAt % HOLMES_SCHEMES.length]!]}`}

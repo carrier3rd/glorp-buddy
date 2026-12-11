@@ -105,3 +105,112 @@ export const toHalfBlocks = (art: Cell[][]): Cell[][] => {
   }
   return rows
 }
+
+// ------------------------------------------------------------------ one colour (0.31.0)
+// For terminals that show no colour (NO_COLOR, TERM=dumb) or a person who picks it: every buddy in the terminal's
+// own text colour, so it reads on a black or a white background. A coloured cell drawn without its colours would
+// lose its background pixels and garble the art, so the cells are turned back into pixels and redrawn with one bit a
+// pixel: drawn or not. A pixel is drawn where the art has colour, except small dark details inside the drawing (eyes,
+// mouths, ink lines), which become cut-outs so a face still reads; big dark areas (a noir hat, a dark body) stay.
+
+type Px = (string | undefined)[][]
+// the art's pixels: 2x3 a character for sextant art, 1x2 a character for half-block art
+export const pixelsOf = (art: Cell[][], layout: 'sextant' | 'half'): Px => {
+  const px: Px = []
+  for (const cells of art) {
+    const chars = cells.flatMap(c => [...c.ch].map(ch => ({ ch, color: c.color, bg: c.bg })))
+    if (layout === 'sextant') {
+      const bits = chars.map(c => bitsOf(c.ch))
+      for (let py = 0; py < 3; py++)
+        px.push(chars.flatMap((c, i) => [0, 1].map(dx => ((bits[i]! >> (py * 2 + dx)) & 1 ? c.color : c.bg))))
+    } else {
+      const half = (c: { ch: string; color?: string; bg?: string }): [string | undefined, string | undefined] =>
+        c.ch === '█' ? [c.color, c.color]
+        : c.ch === '▀' ? [c.color, c.bg]
+        : c.ch === '▄' ? [c.bg, c.color]
+        : [c.bg, c.bg]
+      px.push(chars.map(c => half(c)[0]), chars.map(c => half(c)[1]))
+    }
+  }
+  return px
+}
+
+// which pixels are drawn in one colour
+export const monoMask = (px: Px): boolean[][] => {
+  const H = px.length
+  const W = Math.max(0, ...px.map(r => r.length))
+  const at = (x: number, y: number) => (x < 0 || y < 0 || y >= H || x >= W ? undefined : px[y]![x])
+  const on = px.map(r => Array.from({ length: W }, (_, x) => r[x] !== undefined))
+  const total = on.flat().filter(Boolean).length
+  const cap = Math.max(12, Math.round(total * 0.08))
+  const seen = px.map(() => new Array<boolean>(W).fill(false))
+  const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const c = at(x, y)
+      if (c === undefined || seen[y]![x]) continue
+      // one patch of the same colour, and the coloured pixels round it
+      const patch: [number, number][] = []
+      const stack: [number, number][] = [[x, y]]
+      seen[y]![x] = true
+      const around: string[] = []
+      let touchesOutside = false
+      while (stack.length) {
+        const [px0, py0] = stack.pop()!
+        patch.push([px0, py0])
+        for (const [dx, dy] of N4) {
+          const nx = px0 + dx
+          const ny = py0 + dy
+          const n = at(nx, ny)
+          if (n === undefined) touchesOutside = true
+          else if (n === c) {
+            if (!seen[ny]![nx]) {
+              seen[ny]![nx] = true
+              stack.push([nx, ny])
+            }
+          } else around.push(n)
+        }
+      }
+      if (patch.length > cap || touchesOutside || around.length === 0) continue
+      const aroundLum = around.reduce((s, n) => s + lum(n), 0) / around.length
+      // a small patch clearly darker than what surrounds it: a detail, cut out
+      if (lum(c) < aroundLum - 45) for (const [px0, py0] of patch) on[py0]![px0] = false
+    }
+  return on
+}
+
+// one-colour cells (no colour, no background: the terminal's text colour) in sextants or half blocks
+export const toMono = (art: Cell[][], from: 'sextant' | 'half', to: 'sextant' | 'half'): Cell[][] => {
+  const mask = monoMask(pixelsOf(art, from))
+  const H = mask.length
+  const W = Math.max(0, ...mask.map(r => r.length))
+  const isOn = (x: number, y: number) => mask[y]?.[x] === true
+  const rows: Cell[][] = []
+  const push = (cells: Cell[], ch: string) => {
+    const last = cells[cells.length - 1]
+    if (last) last.ch += ch
+    else cells.push({ ch })
+  }
+  if (to === 'sextant') {
+    for (let y = 0; y < H; y += 3) {
+      const cells: Cell[] = []
+      for (let x = 0; x < W; x += 2) {
+        let bits = 0
+        for (let k = 0; k < 6; k++) if (isOn(x + (k % 2), y + (k >> 1))) bits |= 1 << k
+        push(cells, sextantChar(bits))
+      }
+      rows.push(cells)
+    }
+  } else {
+    for (let y = 0; y < H; y += 2) {
+      const cells: Cell[] = []
+      for (let x = 0; x < W; x++) {
+        const t = isOn(x, y)
+        const b = isOn(x, y + 1)
+        push(cells, t && b ? '█' : t ? '▀' : b ? '▄' : ' ')
+      }
+      rows.push(cells)
+    }
+  }
+  return rows
+}
