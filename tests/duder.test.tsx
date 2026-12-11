@@ -69,6 +69,9 @@ test('the French crab: beret, mustache, and a canvas that fills in and starts ov
   const g = frenchGrid(at(0)).map(r => r.join('')).join('')
   expect(g.includes('K')).toBe(true)
   expect(g.includes('M')).toBe(true)
+  // blinking, his eyes shut to a thin line rather than vanishing
+  const shut = drawFrench({ ...at(0), blink: true })[5]!.filter(c => c.ch.includes('▄'))
+  expect(shut.length).toBe(2)
   const art = drawFrench(at(0))
   expect(art.length).toBe(12)
   expect(art.every(r => r.reduce((n, c) => n + c.ch.length, 0) === 40)).toBe(true)

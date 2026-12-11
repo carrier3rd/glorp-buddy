@@ -147,7 +147,8 @@ export const frenchGrid = (f: Face): string[][] => {
       grid[3 + y]![14 + x] = y * W + x < painted ? p : 'C'
     }),
   )
-  if (f.blink) grid[5]![4] = grid[5]![7] = 'O'
+  // a blink: L, a shut eye, is drawn as a thin dark line in the eye's lower half (owner: a body-coloured eye just vanished)
+  if (f.blink) grid[5]![4] = grid[5]![7] = 'L'
   // the brush: from his claw (11, 7) to the pixel being painted, the tip in its colour; resting by his side after
   const painting = t < 2 * FRENCH_DABS
   const at = Math.min(FRENCH_DABS - 1, Math.floor(t / 2))
@@ -168,6 +169,10 @@ export const drawFrench = (f: Face): Cell[][] =>
   frenchGrid(f).map(row => {
     const cells: Cell[] = []
     for (const c of row) {
+      if (c === 'L') {
+        cells.push({ ch: '▄'.repeat(APP_SCALE), color: FRENCH_PALETTE.E, bg: FRENCH_PALETTE.O })
+        continue
+      }
       const color = c === '.' ? undefined : FRENCH_PALETTE[c]
       const ch = (color ? '█' : ' ').repeat(APP_SCALE)
       const last = cells[cells.length - 1]
