@@ -95,10 +95,11 @@ GlorpTiles18 font" in `/plugin` → glorp settings.
 
 ## State left in
 - Branch `terminal-buddy` (0.32.0) pushed; CI run 48884359014 green on all five systems (bash hook tested on all five,
-  incl. macOS's bash 3.2 and Windows Git Bash; zsh hook on macOS). Not merged: main = 0.31.0. Branch `public-release` still exists on GitHub (same as main; can be deleted).
+  incl. macOS's bash 3.2 and Windows Git Bash; zsh hook on macOS). Merged into main (fast-forward, 5e4f043) at the owner's word; owner's Claude Code updated 0.29.0 -> 0.32.0
+  (`claude plugin update glorp`, needs a restart). Branch `terminal-buddy` can be deleted. Branch `public-release` still exists on GitHub (same as main; can be deleted).
 
 ## Open
-0. Terminal buddy: owner to add the hook to `$PROFILE` and try it by eye; merge `terminal-buddy` into main when the owner says.
+0. Terminal buddy: owner to add the hook to `$PROFILE` and try it by eye; merged.
 1. Job-hunt session: add the resume bullet below once the owner says go.
 2. Not checked by eye: one colour in a real black-and-white terminal (only tests and text previews so far). The
    owner can try it with `NO_COLOR=1 claude` or by setting Colour to "one colour".
