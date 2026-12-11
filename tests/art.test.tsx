@@ -51,3 +51,50 @@ test('with art set to half blocks the terminal gets no sextants', { options: { a
   expect(all.includes('▀')).toBe(true)
   await ui.unmount()
 })
+
+// 0.31.0: one colour, for black-and-white terminals: no colour or background anywhere in the art, every buddy
+const monoStart = async ($: any, on: any, env: Record<string, string> = {}) => {
+  on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
+  on('store.get', (_: unknown, e: any) => ({ value: /Intro$/.test(e.key) ? true : undefined }))
+  on('store.set', () => ({ value: undefined }))
+  on('env.get', (_: unknown, e: any) => ({ value: env[e.name] }))
+  on('clock.now', () => ({ value: 1_000_000 }))
+  on('clock.every', () => ({ value: undefined }))
+  on('clock.after', () => ({ value: undefined }))
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+}
+const colouredArt = async (ui: any) =>
+  (await ui.findAll({ type: 'Text' })).filter((t: any) => t.props?.color !== undefined || t.props?.backgroundColor !== undefined)
+
+test('one colour: every buddy and look in the text colour alone, on every surface', { options: { colour: 'one colour' }, timeoutMs: 30_000 }, async ($, on) => {
+  await monoStart($, on)
+  for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    const seen = new Set<string>()
+    for (let i = 0; i < 16; i++) {
+      seen.add(String((await ui.find({ key: 'buddy' }))?.props.label))
+      expect(await colouredArt(ui)).toEqual([])
+      const all = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text ?? '').join('\n')
+      expect(/[\u{E000}-\u{F8FF}]/u.test(all)).toBe(false) // never the tile font
+      if (surface !== 'terminal') expect(SEXTANT.test(all)).toBe(false)
+      expect(await ui.find({ key: 'colours' })).toBeUndefined() // Holmes's colour schemes mean nothing here
+      await ui.press({ key: (await ui.find({ key: 'style' })) && i % 2 ? 'style' : 'buddy' })
+    }
+    expect(seen.size).toBe(6)
+    await ui.unmount()
+  }
+})
+
+test('auto colour goes to one colour where NO_COLOR is set, and stays in colour where it is not', async ($, on) => {
+  await monoStart($, on, { NO_COLOR: '1' })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await colouredArt(ui)).toEqual([])
+  await ui.unmount()
+})
+
+test('auto colour keeps the colours in an ordinary terminal', async ($, on) => {
+  await monoStart($, on, { TERM: 'xterm-256color' })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect((await colouredArt(ui)).length).toBeGreaterThan(0)
+  await ui.unmount()
+})

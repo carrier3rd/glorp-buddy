@@ -1,8 +1,10 @@
 {
   "name": "glorp",
-  "version": "0.30.0",
+  "version": "0.31.0",
   "description": "A lil green alien cat above the prompt that reacts to what you're doing, tamagotchi style",
-  "author": { "name": "carrier3rd" },
+  "author": {
+    "name": "carrier3rd"
+  },
   "homepage": "https://github.com/carrier3rd/glorp-buddy",
   "repository": "https://github.com/carrier3rd/glorp-buddy",
   "license": "MIT",
@@ -13,7 +15,21 @@
       "title": "Art",
       "description": "How the terminal draws the buddies: sextants (sharper, needs a font with Unicode 13 sextants) or half blocks (every font has them; pick this if the buddy shows as boxes)",
       "default": "sextants",
-      "options": ["sextants", "half blocks"]
+      "options": [
+        "sextants",
+        "half blocks"
+      ]
+    },
+    "colour": {
+      "type": "string",
+      "title": "Colour",
+      "description": "auto (default): full colour, or one colour where the terminal shows none (NO_COLOR, FORCE_COLOR=0, TERM=dumb). one colour: every buddy in your terminal's text colour, for black-and-white terminals or light/dark themes the colours clash with",
+      "default": "auto",
+      "options": [
+        "auto",
+        "full colour",
+        "one colour"
+      ]
     },
     "soccerTileFont": {
       "type": "boolean",

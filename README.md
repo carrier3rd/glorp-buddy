@@ -61,7 +61,7 @@ The Claude crab, copied frame for frame from the owner's GIFs of the Claude apps
 
 ## Install
 
-Needs [Claude Code](https://code.claude.com). Works on Windows, macOS and Linux, in any terminal Claude Code runs in (CI checks all three).
+Needs [Claude Code](https://code.claude.com). Works on Windows, macOS and Linux (x64 and ARM), in any terminal Claude Code runs in, in colour or black and white (CI checks all of them).
 
 At the prompt of a Claude Code session:
 
@@ -84,6 +84,7 @@ Update with `claude plugin update glorp`, remove with `claude plugin uninstall g
 Set in Claude Code's plugin config menu (`/plugin`, then glorp):
 
 - **Art**: `sextants` (default, sharper) or `half blocks` (pick this if the buddy shows as boxes: your terminal font lacks Unicode 13 sextants)
+- **Colour**: `auto` (default: full colour, or one colour where the terminal shows none: `NO_COLOR` set, `FORCE_COLOR=0` or `TERM=dumb`), `full colour`, or `one colour`: every buddy in your terminal's own text colour, for black-and-white terminals or a theme the colours clash with. In one colour the art is redrawn pixel by pixel in a single colour; small dark details (eyes, mouths) become cut-outs so faces still read
 - **Soccer crab in the GlorpTiles18 font**: off by default; only for a terminal with that font installed as a fallback font
 
 ## Development
