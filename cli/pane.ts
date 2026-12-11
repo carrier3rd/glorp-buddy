@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 
 import type { Face, Mood } from '../types'
-import { toHalfBlocks, toMono, type Cell } from '../hooks/cells'
+import { toCompact, toHalfBlocks, toMono, type Cell } from '../hooks/cells'
 import { HOLMES_SCHEMES, SCHEME_LABEL } from '../hooks/holmes'
 import { NATIVE_HALF_LOOKS } from '../hooks/duder'
 import {
@@ -156,7 +156,11 @@ export function runPane(opts: PaneOptions) {
     const nativeHalf = NATIVE_HALF_LOOKS.includes(v.name)
     const sextants = !opts.halfBlocks
     const drawn = drawCat(face, v, config.scheme)
-    const art: Cell[][] = opts.mono
+    // a crab taller than the pane leaves room for (the speech, the keys) is redrawn smaller, as in the Claude Code band
+    const compact = sextants && nativeHalf && drawn.length > rows - 6
+    const art: Cell[][] = compact
+      ? opts.mono ? toMono(toCompact(drawn), 'sextant', 'sextant') : toCompact(drawn)
+      : opts.mono
       ? toMono(drawn, nativeHalf ? 'half' : 'sextant', sextants && !nativeHalf ? 'sextant' : 'half')
       : sextants || nativeHalf ? drawn : toHalfBlocks(drawn)
     const artW = Math.max(0, ...art.map(r => r.length))
