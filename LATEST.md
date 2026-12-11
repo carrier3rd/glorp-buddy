@@ -107,7 +107,11 @@ What changed (all on the PC "Victoire", repo only):
 GlorpTiles18 font" in `/plugin` → glorp settings.
 
 ## State left in
-- Branch `bigger-buddies` (0.33.0) committed locally, not pushed yet.
+- 0.33.0 (`bigger-buddies`) pushed and fast-forwarded into main (6e337b3) at the owner's word. CI run 48886745948
+  was still running when the owner closed the session: check with `gh run view 48886745948`.
+- `$PROFILE` (PowerShell 7) has the hook. Windows PowerShell 5.1 (the owner's default tab) blocks scripts and has no
+  hook: use the "PowerShell" (7) tab, or set CurrentUser to RemoteSigned + add the hook to 5.1's profile (not done,
+  owner didn't decide).
 - Branch `terminal-buddy` (0.32.0) pushed; CI run 48884359014 green on all five systems (bash hook tested on all five,
   incl. macOS's bash 3.2 and Windows Git Bash; zsh hook on macOS). Merged into main (fast-forward, 5e4f043) at the owner's word; owner's Claude Code updated 0.29.0 -> 0.32.0
   (`claude plugin update glorp`, needs a restart). Branch `terminal-buddy` can be deleted. Branch `public-release` still exists on GitHub (same as main; can be deleted).
