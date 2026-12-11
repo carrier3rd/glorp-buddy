@@ -86,6 +86,10 @@ export const toHalfBlocks = (art: Cell[][]): Cell[][] => {
     for (let py = 0; py < 3; py++)
       px.push(chars.flatMap(c => [0, 1].map(dx => ((c.bits >> (py * 2 + dx)) & 1 ? c.color : c.bg))))
   }
+  return halfFromPx(px)
+}
+// pixels drawn with the upper half block: a character shows the pixel above in its colour and the one below in its bg
+const halfFromPx = (px: (string | undefined)[][]): Cell[][] => {
   const width = Math.max(0, ...px.map(r => r.length))
   const rows: Cell[][] = []
   for (let y = 0; y < px.length; y += 2) {
@@ -226,4 +230,16 @@ export const toCompact = (art: Cell[][]): Cell[][] => {
   const W = Math.max(0, ...px.map(r => r.length))
   const W2 = Math.ceil((W * 4) / 3)
   return toSextants(W2, H, (x, y) => px[y]?.[Math.floor((x * 3) / 4)])
+}
+
+// ------------------------------------------------------------------ bigger (0.33.0)
+// The terminal buddy's pane is often much bigger than the art, so the small buddies looked lost in it. Every pixel
+// becomes k x k, drawn in the same layout. In sextants at k = 2 or 3 a character still holds at most two colours, so
+// nothing is lost.
+export const toScaled = (art: Cell[][], layout: 'sextant' | 'half', k: number): Cell[][] => {
+  if (k <= 1) return art
+  const px = pixelsOf(art, layout)
+  const W = Math.max(0, ...px.map(r => r.length))
+  const big = Array.from({ length: px.length * k }, (_, y) => Array.from({ length: W * k }, (_, x) => px[Math.floor(y / k)]![Math.floor(x / k)]))
+  return layout === 'sextant' ? toSextants(W * k, big.length, (x, y) => big[y]?.[x]) : halfFromPx(big)
 }

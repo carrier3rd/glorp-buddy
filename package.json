@@ -1,6 +1,6 @@
 {
   "name": "glorp-buddy",
-  "version": "0.32.0",
+  "version": "0.33.0",
   "private": true,
   "description": "A lil terminal buddy that reacts to your shell (and a Claude Code mod)",
   "license": "MIT",

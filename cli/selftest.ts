@@ -11,6 +11,9 @@ import { fileURLToPath } from 'node:url'
 
 import { classify, onEnd, onStart, parseEvent } from './react'
 import { hookFor, SHELLS } from './shells'
+import { pixelsOf, toScaled } from '../hooks/cells'
+import { drawCat, VARIANTS } from '../hooks/buddies'
+import { NATIVE_HALF_LOOKS } from '../hooks/duder'
 
 const GLORP = fileURLToPath(new URL('./glorp.mjs', import.meta.url))
 
@@ -39,6 +42,20 @@ test('how a command ends picks the mood', () => {
   assert.equal(onEnd('push', 0, 10).pool, 'pushed')
   assert.equal(onEnd('run', 0, 500), undefined) // quick plain success: just settle back
   assert.equal(onEnd('run', 0, 5000)?.pool, 'done')
+})
+
+test('the pane draws a buddy 2x and 3x bigger without losing or changing a pixel', () => {
+  const face = { mood: 'idle', frame: 0, sub: 0, blink: false, line: '', shown: 0, since: 0, at: 0 } as never
+  for (const v of VARIANTS) {
+    const layout = NATIVE_HALF_LOOKS.includes(v.name) ? 'half' : 'sextant'
+    const px = pixelsOf(drawCat(face, v, 0), layout)
+    for (const k of [2, 3]) {
+      const big = pixelsOf(toScaled(drawCat(face, v, 0), layout, k), layout)
+      for (let y = 0; y < px.length * k; y++)
+        for (let x = 0; x < (px[0]?.length ?? 0) * k; x++)
+          assert.equal(big[y]?.[x], px[Math.floor(y / k)]?.[Math.floor(x / k)], `${v.name} ${k}x at ${x},${y}`)
+    }
+  }
 })
 
 test('event log lines parse, and junk is ignored', () => {

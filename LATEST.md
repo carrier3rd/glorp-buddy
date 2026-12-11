@@ -14,6 +14,19 @@
   ubuntu-24.04-arm, plus a compile check of `tools/`.
 - Settings (userConfig): `art` (sextants / half blocks), `colour` (auto / full colour / one colour), `soccerTileFont`.
 
+## 2026-12-11 (night): 0.33.0, buddies drawn bigger in the pane (branch `bigger-buddies`)
+Owner, after trying `glorp split`: "the pane is a little too large for some of the smaller duders, either the split can
+be in a smaller section or each guy needs to be bigger". Picked bigger (a smaller fixed split can't suit both the
+12-column glorp and the 40-column French crab).
+- `hooks/cells.ts`: `toScaled(art, layout, k)`: art -> pixels -> every pixel k x k -> same layout. Lossless at k = 2, 3
+  in sextants (a character still holds two colours). Half-block drawing split out of `toHalfBlocks` as `halfFromPx`.
+- `cli/pane.ts`: draws the buddy at 3x, else 2x, else 1x: the biggest that fits in rows - 8 and cols - 2; follows
+  pane resizes. Art width now counts characters, not cells (centring was off for wide runs).
+- `cli/selftest.ts`: every look at 2x and 3x keeps every pixel. `npm test` 6 pass; `claude plugin test .` 18 pass.
+- Checked headless at 60x40: glorp 12 -> 34 columns, Holmes/owl 36, the app crab doubles, the French crab stays 1x
+  (2x would be 80 wide); at 90x40 the soccer crab doubles. Claude Code band unchanged.
+- The owner's global `glorp` is a link to this clone, so the change is already live on the PC.
+
 ## 2026-12-11 (evening): 0.32.0, glorp as a terminal buddy outside Claude Code (branch `terminal-buddy`)
 Owner: "i want glorp to just be a terminal buddy rather than just for claude code". Owner's picks: a **side pane**
 (not a still pose above each prompt); then asked for a Python library, and on the trade-off (pure-Python port with
@@ -94,6 +107,7 @@ What changed (all on the PC "Victoire", repo only):
 GlorpTiles18 font" in `/plugin` → glorp settings.
 
 ## State left in
+- Branch `bigger-buddies` (0.33.0) committed locally, not pushed yet.
 - Branch `terminal-buddy` (0.32.0) pushed; CI run 48884359014 green on all five systems (bash hook tested on all five,
   incl. macOS's bash 3.2 and Windows Git Bash; zsh hook on macOS). Merged into main (fast-forward, 5e4f043) at the owner's word; owner's Claude Code updated 0.29.0 -> 0.32.0
   (`claude plugin update glorp`, needs a restart). Branch `terminal-buddy` can be deleted. Branch `public-release` still exists on GitHub (same as main; can be deleted).

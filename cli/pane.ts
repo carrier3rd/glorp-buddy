@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 
 import type { Face, Mood } from '../types'
-import { toCompact, toHalfBlocks, toMono, type Cell } from '../hooks/cells'
+import { toCompact, toHalfBlocks, toMono, toScaled, type Cell } from '../hooks/cells'
 import { HOLMES_SCHEMES, SCHEME_LABEL } from '../hooks/holmes'
 import { NATIVE_HALF_LOOKS } from '../hooks/duder'
 import {
@@ -158,12 +158,21 @@ export function runPane(opts: PaneOptions) {
     const drawn = drawCat(face, v, config.scheme)
     // a crab taller than the pane leaves room for (the speech, the keys) is redrawn smaller, as in the Claude Code band
     const compact = sextants && nativeHalf && drawn.length > rows - 6
-    const art: Cell[][] = compact
-      ? opts.mono ? toMono(toCompact(drawn), 'sextant', 'sextant') : toCompact(drawn)
+    const finish = (d: Cell[][]): Cell[][] => compact
+      ? opts.mono ? toMono(toCompact(d), 'sextant', 'sextant') : toCompact(d)
       : opts.mono
-      ? toMono(drawn, nativeHalf ? 'half' : 'sextant', sextants && !nativeHalf ? 'sextant' : 'half')
-      : sextants || nativeHalf ? drawn : toHalfBlocks(drawn)
-    const artW = Math.max(0, ...art.map(r => r.length))
+      ? toMono(d, nativeHalf ? 'half' : 'sextant', sextants && !nativeHalf ? 'sextant' : 'half')
+      : sextants || nativeHalf ? d : toHalfBlocks(d)
+    // and one that leaves room spare is drawn bigger: the biggest whole size (up to 3x) that still fits beside the
+    // float, a few lines of speech and the keys
+    const widthOf = (a: Cell[][]) => Math.max(0, ...a.map(r => r.reduce((n, c) => n + [...c.ch].length, 0)))
+    let art = finish(drawn)
+    if (!compact)
+      for (const k of [3, 2]) {
+        const big = finish(toScaled(drawn, nativeHalf ? 'half' : 'sextant', k))
+        if (big.length <= rows - 8 && widthOf(big) <= cols - 2) { art = big; break }
+      }
+    const artW = widthOf(art)
     const pad = (w: number) => ' '.repeat(Math.max(0, Math.floor((cols - w) / 2)))
 
     const body: string[] = []
