@@ -127,3 +127,19 @@ test('a crab taller than the band is drawn smaller in sextants instead of being 
   expect(SEXTANT.test(full.join('\n'))).toBe(false)
   await tall.unmount()
 })
+
+// 0.32.0: the French crab is reachable with b and s in Claude Code's band and draws there, full size and when short
+test('the French crab shows in the band: b to the crab, s to french', async ($, on) => {
+  await monoStart($, on, { TERM: 'xterm-256color' })
+  for (const maxRows of [20, 9]) {
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, maxRows } })
+    for (let i = 0; i < 8 && !String((await ui.find({ key: 'buddy' }))?.props.label).endsWith('crab'); i++) await ui.press({ key: 'buddy' })
+    for (let i = 0; i < 3 && !String((await ui.find({ key: 'style' }))?.props.label).endsWith('french'); i++) await ui.press({ key: 'style' })
+    expect(String((await ui.find({ key: 'style' }))?.props.label)).toBe('style: french')
+    const texts = await ui.findAll({ type: 'Text' })
+    // his beret's navy is in the art
+    expect(texts.some((t: any) => t.props?.color === '#1d2340' || t.props?.backgroundColor === '#1d2340')).toBe(true)
+    if (maxRows === 9) expect(SEXTANT.test(texts.map((t: any) => t.text ?? '').join('\n'))).toBe(true)
+    await ui.unmount()
+  }
+})
