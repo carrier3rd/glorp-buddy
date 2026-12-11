@@ -100,8 +100,8 @@ GlorpTiles18 font" in `/plugin` → glorp settings.
 
 ## Open
 0. Terminal buddy: merged; `glorp` installed globally on the PC on Dec 11 (`npm install -g .` from this clone, no
-   downloads). The owner's `$PROFILE` doesn't exist yet: the hook line still has to go in, then try it by eye with
-   `glorp split`.
+   downloads). `$PROFILE` created with the hook line (owner's go); it loads cleanly. Owner to try it by eye: new
+   PowerShell window, `glorp split`. To undo: delete that line from `$PROFILE`, `npm uninstall -g glorp`.
 1. Job-hunt session: add the resume bullet below once the owner says go.
 2. Not checked by eye: one colour in a real black-and-white terminal (only tests and text previews so far). The
    owner can try it with `NO_COLOR=1 claude` or by setting Colour to "one colour".
