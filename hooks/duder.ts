@@ -104,7 +104,8 @@ export const drawSoccerTiles = (f: Face): Cell[][] => {
 
 // ------------------------------------------------------------------ the French crab (0.32.0)
 // The owner's ask: "my claude crab ... a french dude so a mustache and beret and he can paint". The app crab's body
-// (same colours, same square pixels two characters wide) in a navy beret with a dark mustache, painting a little
+// (same colours, same square pixels two characters wide) in a navy beret with a split handlebar mustache (clear of
+// his eyes, which sit closer together than the app crab's, and of his mouth a row below), painting a little
 // landscape on an easel: one dab every other 125ms tick, the brush tip on the pixel being painted, then the finished
 // canvas is admired for 3s and a fresh one goes up. He blinks; like the other crabs he paints whatever the mood.
 const FRENCH_BODY = [
@@ -113,11 +114,11 @@ const FRENCH_BODY = [
   '....KKKKK....FFFFFFF',
   '..KKKKKKKK...F.....F',
   '..OOOOOOOO...F.....F',
-  '..MEOOOOEM...F.....F',
-  'OOOMMMMMMOO..F.....F',
-  'OOOOOmmOOOO..FFFFFFF',
+  '..OOEOOEOO...F.....F',
+  'OOMOOOOOOMO..F.....F',
+  'OOOMMOOMMOO..FFFFFFF',
   '..OOOOOOOO....F.F.F.',
-  '..OOOOOOOO....F.F.F.',
+  '..OOOmmOOO....F.F.F.',
   '..O.O..O.O...F..F..F',
   '..O.O..O.O...F..F..F',
 ]
@@ -146,7 +147,7 @@ export const frenchGrid = (f: Face): string[][] => {
       grid[3 + y]![14 + x] = y * W + x < painted ? p : 'C'
     }),
   )
-  if (f.blink) grid[5]![3] = grid[5]![8] = 'O'
+  if (f.blink) grid[5]![4] = grid[5]![7] = 'O'
   // the brush: from his claw (11, 7) to the pixel being painted, the tip in its colour; resting by his side after
   const painting = t < 2 * FRENCH_DABS
   const at = Math.min(FRENCH_DABS - 1, Math.floor(t / 2))
