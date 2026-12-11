@@ -1,0 +1,23 @@
+{
+  "name": "glorp-buddy",
+  "version": "0.32.0",
+  "private": true,
+  "description": "A lil terminal buddy that reacts to your shell (and a Claude Code mod)",
+  "license": "MIT",
+  "repository": "github:carrier3rd/glorp-buddy",
+  "type": "module",
+  "bin": {
+    "glorp": "cli/glorp.mjs"
+  },
+  "files": [
+    "cli/",
+    "hooks/",
+    "types/"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --import ./cli/loader.mjs --test cli/selftest.ts"
+  }
+}

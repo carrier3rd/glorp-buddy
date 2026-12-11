@@ -2,11 +2,12 @@
 
 [![ci](https://github.com/carrier3rd/glorp-buddy/actions/workflows/ci.yml/badge.svg)](https://github.com/carrier3rd/glorp-buddy/actions/workflows/ci.yml)
 
-A lil green alien cat that lives in the band above your Claude Code prompt and reacts to what you're doing, tamagotchi style.
+A lil green alien cat that lives in your terminal and reacts to what you're doing, tamagotchi style. Run it in a side pane next to any shell (PowerShell, bash, zsh, fish), or as a Claude Code mod in the band above the prompt. Same buddies, same art, either way.
 
-- Looks up when Claude is thinking, down when it's reading or editing, darts its eyes while tests run
+- Looks up when Claude (or `claude`) is thinking, down when you or Claude read or edit, darts its eyes while tests run
 - Bounces and grins when tests pass, droops when they fail, panics with glowing eyes on `git push`
 - Glances around, blinks and breathes while idle; falls asleep (zZ) after 10 quiet minutes
+- In a shell it also frowns when a command fails, and settles back when it's done
 - Talks in a little typewriter speech bubble
 - Press `p` to pet it and `b` to switch buddy (glorp, mogo, holmes, claude, dggL, crab). `s` cycles the looks of the buddies that have several (glorp's five: classic, chonk, antenna, derp, smol; Holmes's three: owl, horned, snowy; the crab's two: app, soccer), and `c` cycles Holmes's colour schemes; those buttons only show for the buddies they apply to. Your picks are kept between sessions
 
@@ -59,7 +60,47 @@ The Claude crab, copied frame for frame from the owner's GIFs of the Claude apps
 - Both are drawn in square half-block pixels on every surface and move on the 125ms clock. They play their loop whatever the mood, for now
 - 0.26.0: the cowboy duder (0.17.0), the plain crab and the six costumes (0.21.0) are gone, at the owner's word. Their history is in git
 
-## Install
+## In any terminal
+
+Needs [Node.js](https://nodejs.org) 22.18 or newer and git. Works on Windows, macOS and Linux.
+
+1. Get the `glorp` command:
+
+   ```
+   git clone https://github.com/carrier3rd/glorp-buddy
+   cd glorp-buddy
+   npm install -g .
+   ```
+
+   (Keep the folder: the command runs from it. `git pull` updates it; `npm uninstall -g glorp-buddy` removes it.)
+
+2. Let it see your commands: add one line to your shell's profile, then open a new shell.
+
+   | Shell | Profile | Line |
+   |---|---|---|
+   | PowerShell 7 | `$PROFILE` (`notepad $PROFILE`) | `glorp hook powershell \| Out-String \| Invoke-Expression` |
+   | bash | `~/.bashrc` | `eval "$(glorp hook bash)"` |
+   | zsh | `~/.zshrc` | `eval "$(glorp hook zsh)"` |
+   | fish | `~/.config/fish/config.fish` | `glorp hook fish \| source` |
+
+   Put it after any prompt theme (oh-my-posh, starship). The hook is a few lines of plain shell: it appends one line to
+   `~/.glorp/events.log` as each command starts and ends, never starts Node, and ignores errors, so it can't break your
+   prompt. `glorp hook <shell>` prints it if you'd rather read it first.
+
+3. Open the buddy: `glorp split` opens it in a side pane (Windows Terminal or tmux), or open a pane yourself and run
+   `glorp`. It draws in whatever space the pane has; about 40 columns is plenty. Keys: `p` pet, `b` buddy, `s` style,
+   `c` Holmes's colours, `q` quit. Your picks are kept in `~/.glorp/config.json`.
+
+What it reacts to: tests (`npm test`, `pytest`, `cargo test` and the like: eyes darting, then a cheer or a droop),
+`git push` (panic, then relief), `git commit`, reading (`cat`, `less`, `rg`, `git diff`...), editors, `curl`,
+`claude` (thinking), and any command that fails (sad). Quick commands that work just pass; it sleeps after 10 quiet
+minutes and wakes on your next command. Every shell with the hook feeds the same buddy. Any other tool can too:
+`glorp event start <command>` and `glorp event end <exit code>`.
+
+Options: `--half-blocks` if the buddy shows as boxes (your font lacks Unicode 13 sextants), `--one-colour` to draw in
+your terminal's text colour (the default when `NO_COLOR` is set), `--colour` to force full colour.
+
+## In Claude Code
 
 Needs [Claude Code](https://code.claude.com). Works on Windows, macOS and Linux (x64 and ARM), in any terminal Claude Code runs in, in colour or black and white (CI checks all of them).
 
@@ -89,7 +130,13 @@ Set in Claude Code's plugin config menu (`/plugin`, then glorp):
 
 ## Development
 
-`claude plugin validate .` checks the manifests and `claude plugin test .` runs the tests in `tests/` (no login needed). The Python in `tools/` builds art assets (frames, the tile font) and is not part of the installed mod.
+All the art, moods and lines are in `hooks/buddies.ts` (with `cells.ts`, `holmes.ts`, `duder.ts`); the Claude Code mod
+(`hooks/register.tsx`) and the terminal buddy (`cli/`) both draw from it, so a new look shows up in both. The terminal
+buddy has no build step: Node runs the TypeScript directly.
+
+`npm test` runs the terminal buddy's tests (`cli/selftest.ts`: how commands are read, the event log, the bash and zsh
+hooks in a real shell where there is one). `claude plugin validate .` checks the manifests and `claude plugin test .`
+runs the mod's tests in `tests/` (no login needed). The Python in `tools/` builds art assets (frames, the tile font) and is not part of the installed mod.
 
 ## License
 
