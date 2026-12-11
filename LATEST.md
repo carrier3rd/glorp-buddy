@@ -6,7 +6,26 @@
 - Installed through Claude Code's own plugin marketplace: this repo is the marketplace (`.claude-plugin/marketplace.json`).
   `claude plugin install glorp --marketplace carrier3rd/glorp-buddy`; `claude plugin update glorp` / `uninstall glorp`.
 - Checks: `claude plugin validate .` and `claude plugin test .` (12 tests, ~13 s, no login needed).
-- CI: `.github/workflows/ci.yml` runs both on windows-latest, macos-latest and ubuntu-latest, plus a compile check of `tools/`.
+- CI: `.github/workflows/ci.yml` runs both on windows-latest, macos-latest, ubuntu-latest, ubuntu-22.04 and
+  ubuntu-24.04-arm, plus a compile check of `tools/`.
+- Settings (userConfig): `art` (sextants / half blocks), `colour` (auto / full colour / one colour), `soccerTileFont`.
+
+## 2026-12-11 (later): 0.31.0, one colour; repo made PUBLIC; CI green on 5 systems
+Owner: "go public as is (email in commits accepted), make sure it works with many kinds of systems; it's not made for
+black and white, so make everything a single colour".
+- `hooks/cells.ts`: `pixelsOf`, `monoMask`, `toMono`. Art turned back into pixels and redrawn one bit a pixel in the
+  terminal's text colour (no colour/background), sextants or half blocks. Small dark patches inside the drawing
+  (eyes, mouths; at most 8% of the drawing and 45+ luminance darker than around them) become cut-outs.
+- `hooks/register.tsx`: `colour` setting; auto = one colour when NO_COLOR is non-empty, FORCE_COLOR=0 or TERM=dumb
+  (read with `$.env.get` at session start, failures count as colour). In one colour the float line loses its colour,
+  Holmes's `c` colours button hides and the soccer tile font is never used.
+- `tests/art.test.tsx`: one colour on all 4 surfaces x every buddy/look; auto follows NO_COLOR; normal stays coloured.
+  15 tests pass locally.
+- CI matrix adds ubuntu-22.04 (older glibc) and ubuntu-24.04-arm.
+- Shipped: repo flipped PUBLIC (`gh repo edit`), branch `public-release` pushed and fast-forwarded into main
+  (31ac78f), CI run 48872856428 green on all five. A clean install into an empty Claude config
+  (`claude plugin install glorp --marketplace carrier3rd/glorp-buddy`) worked: 0.31.0, enabled.
+- Owner's PC: update with `claude plugin update glorp`, then turn on the soccer tile font setting if wanted.
 
 ## 2026-12-11: 0.30.0, getting ready to go public (branch `public-release`, commit d8b4009)
 Asked for (PYPI-BRIEF.md, from the job-hunt session): publish glorp on PyPI, cross-platform, for the resume.
@@ -36,17 +55,18 @@ What changed (all on the PC "Victoire", repo only):
 GlorpTiles18 font" in `/plugin` → glorp settings.
 
 ## State left in
-- Branch `public-release` committed locally, not pushed. main untouched. Repo still private.
+- Public repo, main = 0.31.0, CI green. Branch `public-release` still exists on GitHub (same as main; can be deleted).
 
 ## Open
-1. Owner: OK the email question, then push branch, merge to main, flip repo public (`gh repo edit --visibility public`).
-2. Watch the first CI run on all three OSes; green on all three is the "it works" bar.
-3. Then the resume hand-back below gets filled in (the job-hunt session adds it to the resume/LinkedIn).
-4. Not done (by choice): preview GIFs are gitignored, so README links to `preview/` don't resolve on GitHub; no
+1. Job-hunt session: add the resume bullet below once the owner says go.
+2. Not checked by eye: one colour in a real black-and-white terminal (only tests and text previews so far). The
+   owner can try it with `NO_COLOR=1 claude` or by setting Colour to "one colour".
+3. Not done (by choice): preview GIFs are gitignored, so README links to `preview/` don't resolve on GitHub; no
    plugin icon (validator warning only matters for the Anthropic plugin directory).
 
-## Resume hand-back (fill in once public and CI is green)
+## Resume hand-back (LIVE: public, CI green on Windows, macOS, Linux x64 and ARM)
 - Install: `claude plugin install glorp --marketplace carrier3rd/glorp-buddy`
 - URL: https://github.com/carrier3rd/glorp-buddy
 - Bullet: "glorp — animated terminal companion plugin for Claude Code (TypeScript, Python asset tools), installable from
-  its public plugin marketplace, with CI on Windows, macOS and Linux."
+  its public plugin marketplace, with CI on Windows, macOS and Linux and a one-colour mode for black-and-white
+  terminals."
