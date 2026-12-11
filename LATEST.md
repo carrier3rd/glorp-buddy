@@ -99,7 +99,9 @@ GlorpTiles18 font" in `/plugin` → glorp settings.
   (`claude plugin update glorp`, needs a restart). Branch `terminal-buddy` can be deleted. Branch `public-release` still exists on GitHub (same as main; can be deleted).
 
 ## Open
-0. Terminal buddy: owner to add the hook to `$PROFILE` and try it by eye; merged.
+0. Terminal buddy: merged; `glorp` installed globally on the PC on Dec 11 (`npm install -g .` from this clone, no
+   downloads). The owner's `$PROFILE` doesn't exist yet: the hook line still has to go in, then try it by eye with
+   `glorp split`.
 1. Job-hunt session: add the resume bullet below once the owner says go.
 2. Not checked by eye: one colour in a real black-and-white terminal (only tests and text previews so far). The
    owner can try it with `NO_COLOR=1 claude` or by setting Colour to "one colour".
@@ -109,6 +111,7 @@ GlorpTiles18 font" in `/plugin` → glorp settings.
 ## Resume hand-back (LIVE: public, CI green on Windows, macOS, Linux x64 and ARM)
 - Install: `claude plugin install glorp --marketplace carrier3rd/glorp-buddy`
 - URL: https://github.com/carrier3rd/glorp-buddy
-- Bullet: "glorp — animated terminal companion plugin for Claude Code (TypeScript, Python asset tools), installable from
-  its public plugin marketplace, with CI on Windows, macOS and Linux and a one-colour mode for black-and-white
+- Bullet (updated for 0.32.0): "glorp — animated terminal companion (TypeScript/Node, no dependencies) that reacts to
+  shell commands through hooks for PowerShell, bash, zsh and fish, and also ships as a Claude Code plugin from its
+  public marketplace; CI on Windows, macOS and Linux (x64 and ARM), with a one-colour mode for black-and-white
   terminals."
