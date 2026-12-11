@@ -42,7 +42,8 @@ two copies of the art vs. a PyPI wrapper needing Node) chose **Node only, no PyP
   when taller than `maxRows`; art column `flexShrink={0}`. Same in the pane. Test in art.test.tsx.
 - **French crab** (owner: "a french dude so a mustache and beret and he can paint"): third crab look `french`
   (duder.ts `frenchGrid`/`drawFrench`): app crab body, navy beret, split handlebar mustache (owner: eyes and mustache
-  ran together, so the eyes moved in a pixel each and the mouth went a row lower), small mouth, paints a 5x4
+  ran together, so the eyes moved in a pixel each and the mouth went a row lower), small mouth, blinks to a thin
+  lower-half line (a body-coloured blink made the eyes vanish), paints a 5x4
   landscape on an easel (a dab every 250ms, 3s admiring, fresh canvas), blinks. 20x12 pixels, 40x12 characters.
   Not copied from any reference: drawn by me, preview `preview/french-crab.gif` (gitignored). Owner to judge by eye.
   Uses the crab's lines (no French lines yet). Test in duder.test.tsx.
