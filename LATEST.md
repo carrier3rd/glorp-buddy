@@ -94,10 +94,11 @@ What changed (all on the PC "Victoire", repo only):
 GlorpTiles18 font" in `/plugin` → glorp settings.
 
 ## State left in
-- Branch `terminal-buddy` (0.32.0) committed locally, not pushed. main = 0.31.0, public, CI green. Branch `public-release` still exists on GitHub (same as main; can be deleted).
+- Branch `terminal-buddy` (0.32.0) pushed; CI run 48884359014 green on all five systems (bash hook tested on all five,
+  incl. macOS's bash 3.2 and Windows Git Bash; zsh hook on macOS). Not merged: main = 0.31.0. Branch `public-release` still exists on GitHub (same as main; can be deleted).
 
 ## Open
-0. Terminal buddy: owner to add the hook to `$PROFILE` and try it by eye; push `terminal-buddy` and merge after CI.
+0. Terminal buddy: owner to add the hook to `$PROFILE` and try it by eye; merge `terminal-buddy` into main when the owner says.
 1. Job-hunt session: add the resume bullet below once the owner says go.
 2. Not checked by eye: one colour in a real black-and-white terminal (only tests and text previews so far). The
    owner can try it with `NO_COLOR=1 claude` or by setting Colour to "one colour".
