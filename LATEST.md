@@ -1,14 +1,41 @@
 # glorp-buddy: latest
 
 ## Shape
-- A Claude Code mod (TypeScript: `hooks/register.tsx`, `holmes.ts`, `duder.ts`, `cells.ts`, frame data), drawing an
-  animated buddy in the band above the prompt. The Python in `tools/` builds art assets only and isn't installed.
+- Two front ends over one set of art. **Terminal buddy** (`cli/`, Node 22.18+, no build, no dependencies): `glorp`
+  draws the buddy full screen in a side pane; shell hooks (`glorp hook powershell|bash|zsh|fish`) append start/end
+  lines to `~/.glorp/events.log`, which the pane reads every 125ms. Installed from a clone with `npm install -g .`.
+  **Claude Code mod** (`hooks/register.tsx`): the band above the prompt. Both draw from `hooks/buddies.ts` (+ `cells.ts`,
+  `holmes.ts`, `duder.ts`, frame data). The Python in `tools/` builds art assets only and isn't installed.
 - Installed through Claude Code's own plugin marketplace: this repo is the marketplace (`.claude-plugin/marketplace.json`).
   `claude plugin install glorp --marketplace carrier3rd/glorp-buddy`; `claude plugin update glorp` / `uninstall glorp`.
-- Checks: `claude plugin validate .` and `claude plugin test .` (12 tests, ~13 s, no login needed).
+- Checks: `npm test` (terminal buddy, `cli/selftest.ts`), `claude plugin validate .` and `claude plugin test .`
+  (15 tests, ~10 s, no login needed). The Node tests can't be named `*.test.ts`: the plugin runner loads those.
 - CI: `.github/workflows/ci.yml` runs both on windows-latest, macos-latest, ubuntu-latest, ubuntu-22.04 and
   ubuntu-24.04-arm, plus a compile check of `tools/`.
 - Settings (userConfig): `art` (sextants / half blocks), `colour` (auto / full colour / one colour), `soccerTileFont`.
+
+## 2026-12-11 (evening): 0.32.0, glorp as a terminal buddy outside Claude Code (branch `terminal-buddy`)
+Owner: "i want glorp to just be a terminal buddy rather than just for claude code". Owner's picks: a **side pane**
+(not a still pose above each prompt); then asked for a Python library, and on the trade-off (pure-Python port with
+two copies of the art vs. a PyPI wrapper needing Node) chose **Node only, no PyPI**.
+- `hooks/buddies.ts` (new): everything pure from register.tsx (art, LOOKS, VARIANTS, lines, BUDDIES) moved out
+  unchanged; register.tsx imports it. Plugin tests unchanged and green.
+- `cli/glorp.mjs` (entry: Node version check, hides the TypeScript notice), `cli/loader.mjs` (resolve hook adding `.ts`
+  so the shared extensionless imports work), `cli/main.ts` (commands: pane, `split` for Windows Terminal/tmux,
+  `hook <shell>`, `event start|end`, flags `--half-blocks`, `--one-colour`, `--colour`; `GLORP_HOME`),
+  `cli/pane.ts` (alt screen, same tick/typewriter/sleep as the mod, keys p/b/s/c/q, picks in `~/.glorp/config.json`,
+  log emptied past 256 KB), `cli/react.ts` (command -> mood: tests, push, commit, read, web, editors, `claude`;
+  fails sad, Ctrl+C not; quick plain successes just settle), `cli/shells.ts` (the four hooks: plain shell, never Node,
+  errors swallowed).
+- bash hook: a DEBUG trap counts a command only when it's a new history entry, so other tools' PROMPT_COMMAND items
+  aren't logged; precmd logs anything preexec missed, like `(exit 3)`. PowerShell: PSReadLine Enter handler + prompt
+  wrapper (must sit after oh-my-posh/starship).
+- `cli/selftest.ts` (5 tests + zsh where present), `package.json` (private, bin `glorp`, `npm test`), CI runs `npm test`
+  and `npm install -g .` on all five systems. README: "In any terminal" section; plugin 0.32.0.
+- Checked here: all tests; bash hook in Git Bash; PowerShell hook parses, binds Enter, logs exit codes (the Enter
+  handler itself needs a real console: not run by me); `npm install -g .` into a scratch prefix; pane frames captured
+  headless; then opened live in the owner's Windows Terminal with `glorp split` and fed a demo through `glorp event`.
+- Not checked: zsh and fish hooks by hand (zsh is tested in CI on macOS), tmux split.
 
 ## 2026-12-11 (later): 0.31.0, one colour; repo made PUBLIC; CI green on 5 systems
 Owner: "go public as is (email in commits accepted), make sure it works with many kinds of systems; it's not made for
@@ -55,9 +82,10 @@ What changed (all on the PC "Victoire", repo only):
 GlorpTiles18 font" in `/plugin` → glorp settings.
 
 ## State left in
-- Public repo, main = 0.31.0, CI green. Branch `public-release` still exists on GitHub (same as main; can be deleted).
+- Branch `terminal-buddy` (0.32.0) committed locally, not pushed. main = 0.31.0, public, CI green. Branch `public-release` still exists on GitHub (same as main; can be deleted).
 
 ## Open
+0. Terminal buddy: owner to add the hook to `$PROFILE` and try it by eye; push `terminal-buddy` and merge after CI.
 1. Job-hunt session: add the resume bullet below once the owner says go.
 2. Not checked by eye: one colour in a real black-and-white terminal (only tests and text previews so far). The
    owner can try it with `NO_COLOR=1 claude` or by setting Colour to "one colour".

@@ -4,7 +4,7 @@
     "name": "carrier3rd"
   },
   "metadata": {
-    "description": "glorp: an animated buddy that lives above the Claude Code prompt"
+    "description": "glorp: an animated terminal buddy; this plugin puts it above the Claude Code prompt"
   },
   "plugins": [
     {

@@ -1,6 +1,6 @@
 {
   "name": "glorp",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "description": "A lil green alien cat above the prompt that reacts to what you're doing, tamagotchi style",
   "author": {
     "name": "carrier3rd"
