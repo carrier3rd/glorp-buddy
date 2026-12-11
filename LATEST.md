@@ -35,6 +35,16 @@ two copies of the art vs. a PyPI wrapper needing Node) chose **Node only, no PyP
 - Checked here: all tests; bash hook in Git Bash; PowerShell hook parses, binds Enter, logs exit codes (the Enter
   handler itself needs a real console: not run by me); `npm install -g .` into a scratch prefix; pane frames captured
   headless; then opened live in the owner's Windows Terminal with `glorp split` and fed a demo through `glorp event`.
+- Later the same evening, on the same branch: **band clipping fixed** (owner: the soccer crab clips in Claude Code but
+  not in the pane). Cause, from the engine's types: full screen caps the band at half the terminal rows (prompt
+  included); the soccer crab is 11 rows, the app crab 12, the others 7-10. Owner picked "smaller crab": `toCompact`
+  (cells.ts) redraws half-block art in sextants with every third column doubled (33x11 -> 22x8, proportions kept)
+  when taller than `maxRows`; art column `flexShrink={0}`. Same in the pane. Test in art.test.tsx.
+- **French crab** (owner: "a french dude so a mustache and beret and he can paint"): third crab look `french`
+  (duder.ts `frenchGrid`/`drawFrench`): app crab body, navy beret, handlebar mustache + small mouth, paints a 5x4
+  landscape on an easel (a dab every 250ms, 3s admiring, fresh canvas), blinks. 20x12 pixels, 40x12 characters.
+  Not copied from any reference: drawn by me, preview `preview/french-crab.gif` (gitignored). Owner to judge by eye.
+  Uses the crab's lines (no French lines yet). Test in duder.test.tsx.
 - Not checked: zsh and fish hooks by hand (zsh is tested in CI on macOS), tmux split.
 
 ## 2026-12-11 (later): 0.31.0, one colour; repo made PUBLIC; CI green on 5 systems

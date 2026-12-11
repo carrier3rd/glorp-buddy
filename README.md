@@ -9,7 +9,7 @@ A lil green alien cat that lives in your terminal and reacts to what you're doin
 - Glances around, blinks and breathes while idle; falls asleep (zZ) after 10 quiet minutes
 - In a shell it also frowns when a command fails, and settles back when it's done
 - Talks in a little typewriter speech bubble
-- Press `p` to pet it and `b` to switch buddy (glorp, mogo, holmes, claude, dggL, crab). `s` cycles the looks of the buddies that have several (glorp's five: classic, chonk, antenna, derp, smol; Holmes's three: owl, horned, snowy; the crab's two: app, soccer), and `c` cycles Holmes's colour schemes; those buttons only show for the buddies they apply to. Your picks are kept between sessions
+- Press `p` to pet it and `b` to switch buddy (glorp, mogo, holmes, claude, dggL, crab). `s` cycles the looks of the buddies that have several (glorp's five: classic, chonk, antenna, derp, smol; Holmes's three: owl, horned, snowy; the crab's three: app, soccer, french), and `c` cycles Holmes's colour schemes; those buttons only show for the buddies they apply to. Your picks are kept between sessions
 
 ## Drawn in sextants
 
@@ -57,7 +57,8 @@ The Claude crab, copied frame for frame from the owner's GIFs of the Claude apps
 
 - **app** (0.23.0): the phone app's crab, 36 frames (19 different), 17 x 12 pixels on the GIF's own grid, eight frames a second with the GIF's pauses (`preview/app-crab.gif`)
 - **soccer** (0.24.0, smoothed in 0.25.0): keepy-uppy from the desktop app, its 13 frames on the app's half-pixel grid (33 x 22 pixels) with two in-between frames after each, 125ms a frame (`preview/soccer-crab.gif`). Drawn in half blocks; with the **Soccer crab in the GlorpTiles18 font** option on, a terminal that has that font (made by `tools/make_soccer_tiles.py`) draws it in the font's tiles instead (0.29.0)
-- Both are drawn in square half-block pixels on every surface and move on the 125ms clock. They play their loop whatever the mood, for now
+- **french** (0.32.0): the app crab in a navy beret with a handlebar mustache, painting a little landscape (sky, sun, hills, a red flower) on an easel a dab at a time, admiring it, then starting a fresh canvas (`preview/french-crab.gif`)
+- All three are drawn in square half-block pixels on every surface and move on the 125ms clock. They play their loop whatever the mood, for now. When Claude Code's band is too short for them (full screen in a short terminal), they're redrawn in sextants at two thirds the height instead of being cut off
 - 0.26.0: the cowboy duder (0.17.0), the plain crab and the six costumes (0.21.0) are gone, at the owner's word. Their history is in git
 
 ## In any terminal

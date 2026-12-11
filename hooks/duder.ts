@@ -11,14 +11,14 @@ import { SOCCER_FRAMES, SOCCER_PALETTE, SOCCER_SEQ, SOCCER_TICKS } from './socce
 import { SOCCER_TILES } from './soccer_tiles'
 
 // looks only ever go at the end, so a saved look keeps its meaning
-export const DUDER_LOOKS = ['app', 'soccer'] as const
+export const DUDER_LOOKS = ['app', 'soccer', 'french'] as const
 export type DuderLook = (typeof DUDER_LOOKS)[number]
 // looks drawn in square half-block pixels on every surface (not sextants)
-export const NATIVE_HALF_LOOKS: readonly string[] = ['app', 'soccer']
+export const NATIVE_HALF_LOOKS: readonly string[] = ['app', 'soccer', 'french']
 
 // tiles: draw keepy-uppy in the GlorpTiles18 font (the `soccerTileFont` setting, terminal only); otherwise half blocks
 export const drawDuder = (f: Face, look: DuderLook, tiles = false): Cell[][] =>
-  look === 'soccer' ? (tiles ? drawSoccerTiles(f) : drawSoccer(f)) : drawAppCrab(f)
+  look === 'soccer' ? (tiles ? drawSoccerTiles(f) : drawSoccer(f)) : look === 'french' ? drawFrench(f) : drawAppCrab(f)
 
 // ------------------------------------------------------------------ the app crab (0.23.0)
 // The crab from the Claude app, frame for frame (hooks/appcrab_frames.ts), at eight frames a second: the clock ticks
@@ -101,3 +101,77 @@ export const drawSoccerTiles = (f: Face): Cell[][] => {
   })
 }
 
+
+// ------------------------------------------------------------------ the French crab (0.32.0)
+// The owner's ask: "my claude crab ... a french dude so a mustache and beret and he can paint". The app crab's body
+// (same colours, same square pixels two characters wide) in a navy beret with a dark mustache, painting a little
+// landscape on an easel: one dab every other 125ms tick, the brush tip on the pixel being painted, then the finished
+// canvas is admired for 3s and a fresh one goes up. He blinks; like the other crabs he paints whatever the mood.
+const FRENCH_BODY = [
+  '....................',
+  '.......K............',
+  '....KKKKK....FFFFFFF',
+  '..KKKKKKKK...F.....F',
+  '..OOOOOOOO...F.....F',
+  '..MEOOOOEM...F.....F',
+  'OOOMMMMMMOO..F.....F',
+  'OOOOOmmOOOO..FFFFFFF',
+  '..OOOOOOOO....F.F.F.',
+  '..OOOOOOOO....F.F.F.',
+  '..O.O..O.O...F..F..F',
+  '..O.O..O.O...F..F..F',
+]
+// the picture, painted row by row into the canvas (columns 14-18, rows 3-6)
+const FRENCH_PICTURE = ['bbbyb', 'bbbbb', 'ggggg', 'ggrgg']
+const FRENCH_PALETTE: Record<string, string> = {
+  ...APP_PALETTE,
+  K: '#1d2340', // beret
+  M: '#2b1a10', // mustache
+  m: '#7a2a1a', // mouth
+  F: '#8a5a2b', // easel and frame
+  C: '#f4efe6', // bare canvas
+  H: '#a0703c', // brush handle
+  b: '#6fb6ff', y: '#ffd23f', g: '#5fbf4a', r: '#e8193c',
+}
+const FRENCH_DABS = FRENCH_PICTURE.length * FRENCH_PICTURE[0]!.length // 20 dabs, two ticks each
+const FRENCH_CYCLE = 2 * FRENCH_DABS + 24 // then 24 ticks (3s) to admire it
+
+export const frenchGrid = (f: Face): string[][] => {
+  const grid = FRENCH_BODY.map(row => row.split(''))
+  const t = (4 * f.frame + (f.sub ?? 0)) % FRENCH_CYCLE
+  const painted = Math.min(FRENCH_DABS, Math.floor(t / 2) + 1)
+  const W = FRENCH_PICTURE[0]!.length
+  FRENCH_PICTURE.forEach((row, y) =>
+    row.split('').forEach((p, x) => {
+      grid[3 + y]![14 + x] = y * W + x < painted ? p : 'C'
+    }),
+  )
+  if (f.blink) grid[5]![3] = grid[5]![8] = 'O'
+  // the brush: from his claw (11, 7) to the pixel being painted, the tip in its colour; resting by his side after
+  const painting = t < 2 * FRENCH_DABS
+  const at = Math.min(FRENCH_DABS - 1, Math.floor(t / 2))
+  const [tx, ty] = painting ? [14 + (at % W), 3 + Math.floor(at / W)] : [12, 4]
+  const [x0, y0] = [11, 7]
+  const steps = Math.max(Math.abs(tx - x0), Math.abs(ty - y0))
+  for (let i = 0; i < steps; i++) {
+    const x = Math.round(x0 + ((tx - x0) * i) / steps)
+    const y = Math.round(y0 + ((ty - y0) * i) / steps)
+    if (grid[y]![x] === '.' || grid[y]![x] === 'F' || i > 0) grid[y]![x] = 'H'
+  }
+  grid[ty]![tx] = painting ? FRENCH_PICTURE[Math.floor(at / W)]![at % W]! : 'H'
+  // a dab: the tip pokes in on the first tick of each pair
+  if (painting && t % 2 === 1) grid[ty]![tx] = FRENCH_PICTURE[Math.floor(at / W)]![at % W]!
+  return grid
+}
+export const drawFrench = (f: Face): Cell[][] =>
+  frenchGrid(f).map(row => {
+    const cells: Cell[] = []
+    for (const c of row) {
+      const color = c === '.' ? undefined : FRENCH_PALETTE[c]
+      const ch = (color ? '█' : ' ').repeat(APP_SCALE)
+      const last = cells[cells.length - 1]
+      if (last && last.color === color) last.ch += ch
+      else cells.push(color ? { ch, color } : { ch })
+    }
+    return cells
+  })
