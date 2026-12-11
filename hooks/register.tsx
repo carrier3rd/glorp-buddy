@@ -919,10 +919,10 @@ const drawClaude = (f: Face): Cell[][] => {
   return gridCells(W, Hd, paint, grid)
 }
 
-const drawCat = (f: Face, v: Variant, schemeAt = 0): Cell[][] => {
+const drawCat = (f: Face, v: Variant, schemeAt = 0, tiles = false): Cell[][] => {
   if (v.name === 'mogo') return drawMogo(f)
   if (isHolmes(v.name)) return drawHolmes(f, v.name, HOLMES_SCHEMES[schemeAt % HOLMES_SCHEMES.length]!)
-  if (isDuder(v.name)) return drawDuder(f, v.name)
+  if (isDuder(v.name)) return drawDuder(f, v.name, tiles)
   if (v.name === 'claude') return drawClaude(f)
   if (v.grid) return drawGrid(f, v)
   // square-pixel art squeezed onto the sextant grid (dggL): blink, pose, then a hop on the breath beat
@@ -1207,7 +1207,12 @@ async function tick($: EngineInterface, n: number) {
   await update($, face, () => next)
 }
 
-export const register: Register = on => {
+export const register: Register = (on, options) => {
+  // settings (userConfig in plugin.json, 0.30.0): `art` "half blocks" draws every buddy in half blocks in the terminal
+  // too, for fonts without Unicode 13 sextants (they show as boxes); `soccerTileFont` draws keepy-uppy in the
+  // GlorpTiles18 font tiles, only for a terminal with that font installed (the owner's PC)
+  const halfBlocksEverywhere = options?.art === 'half blocks'
+  const soccerTileFont = options?.soccerTileFont === true
   on('session.start', async ($, e, next) => {
     const savedVariant = Number((await $.store.get('variant')) ?? 0)
     await update($, variant, () => (Number.isFinite(savedVariant) ? savedVariant : 0))
@@ -1278,7 +1283,8 @@ export const register: Register = on => {
     const v = VARIANTS[(await read($, variant)) % VARIANTS.length] ?? VARIANTS[0]!
     const buddy = buddyOf(v.name)
     const schemeAt = await read($, scheme)
-    const art = drawCat(f, v, schemeAt)
+    const sextants = e.surface === 'terminal' && !halfBlocksEverywhere
+    const art = drawCat(f, v, schemeAt, e.surface === 'terminal' && soccerTileFont)
     // the buddy's look last picked with `s` (glorpLook, holmesLook)
     const lookKey = (name: string) => `${name}Look`
     const floatColor = f.mood === 'shock' ? 'cyan' : f.mood === 'love' ? '#ff4d6d' : 'gray'
@@ -1289,7 +1295,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="row">
         <Box flexDirection="column">
-          {(e.surface === 'terminal' || NATIVE_HALF_LOOKS.includes(v.name) ? art : toHalfBlocks(art)).map((cells, i) => (
+          {(sextants || NATIVE_HALF_LOOKS.includes(v.name) ? art : toHalfBlocks(art)).map((cells, i) => (
             <Text key={`a${i}`}>
               {cells.map((c, j) => (
                 <Text key={`c${j}`} color={c.color} backgroundColor={c.bg}>

@@ -1,5 +1,15 @@
 {
   "name": "glorp-buddy",
-  "owner": { "name": "carrier3rd" },
-  "plugins": [{ "name": "glorp", "source": "./" }]
+  "owner": {
+    "name": "carrier3rd"
+  },
+  "metadata": {
+    "description": "glorp: an animated buddy that lives above the Claude Code prompt"
+  },
+  "plugins": [
+    {
+      "name": "glorp",
+      "source": "./"
+    }
+  ]
 }

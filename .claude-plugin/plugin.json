@@ -1,1 +1,25 @@
-{ "name": "glorp", "version": "0.29.0", "description": "A lil green alien cat above the prompt that reacts to what you're doing, tamagotchi style", "types": "./types/index.d.ts" }
+{
+  "name": "glorp",
+  "version": "0.30.0",
+  "description": "A lil green alien cat above the prompt that reacts to what you're doing, tamagotchi style",
+  "author": { "name": "carrier3rd" },
+  "homepage": "https://github.com/carrier3rd/glorp-buddy",
+  "repository": "https://github.com/carrier3rd/glorp-buddy",
+  "license": "MIT",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "art": {
+      "type": "string",
+      "title": "Art",
+      "description": "How the terminal draws the buddies: sextants (sharper, needs a font with Unicode 13 sextants) or half blocks (every font has them; pick this if the buddy shows as boxes)",
+      "default": "sextants",
+      "options": ["sextants", "half blocks"]
+    },
+    "soccerTileFont": {
+      "type": "boolean",
+      "title": "Soccer crab in the GlorpTiles18 font",
+      "description": "Draw the soccer crab in GlorpTiles18 font tiles (sharper). Only turn on if that font is installed and set as your terminal's fallback font; otherwise it shows as boxes",
+      "default": false
+    }
+  }
+}
