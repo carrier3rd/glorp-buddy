@@ -1,5 +1,7 @@
 # glorp
 
+[![ci](https://github.com/carrier3rd/glorp-buddy/actions/workflows/ci.yml/badge.svg)](https://github.com/carrier3rd/glorp-buddy/actions/workflows/ci.yml)
+
 A lil green alien cat that lives in the band above your Claude Code prompt and reacts to what you're doing, tamagotchi style.
 
 - Looks up when Claude is thinking, down when it's reading or editing, darts its eyes while tests run
@@ -10,7 +12,7 @@ A lil green alien cat that lives in the band above your Claude Code prompt and r
 
 ## Drawn in sextants
 
-Every buddy is drawn with sextant characters (🬀-🬻), which split a character into 2x3 pixels. A character can show only two colours, so every design is drawn to the character grid: each feature owns whole characters, extras (sparkles, rain, hearts, the ship) are only placed where a character keeps two colours, and nothing breathes by a pixel (they hop a character row on the beat instead). No character ever bleeds a third colour. Glorp is about 14x6 characters, Mogo, Holmes and Claude about 14x7, dggL 15x9. The crab is the exception: he is drawn in half blocks everywhere, square pixels, about 33x11. Your terminal font needs Unicode 13 sextants (Cascadia, GNOME Terminal and most current terminals have them). The desktop app, VS Code and the mobile app draw text in fonts that often lack them (Windows' do), so there the art is redrawn with half blocks (▀), which every font has: the same pixels and colours, a little wider.
+Every buddy is drawn with sextant characters (🬀-🬻), which split a character into 2x3 pixels. A character can show only two colours, so every design is drawn to the character grid: each feature owns whole characters, extras (sparkles, rain, hearts, the ship) are only placed where a character keeps two colours, and nothing breathes by a pixel (they hop a character row on the beat instead). No character ever bleeds a third colour. Glorp is about 14x6 characters, Mogo, Holmes and Claude about 14x7, dggL 15x9. The crab is the exception: he is drawn in half blocks everywhere, square pixels, about 33x11. Your terminal font needs Unicode 13 sextants (Cascadia, GNOME Terminal and most current terminals have them). The desktop app, VS Code and the mobile app draw text in fonts that often lack them (Windows' do), so there the art is redrawn with half blocks (▀), which every font has: the same pixels and colours, a little wider. If your terminal shows the buddy as boxes, its font lacks sextants: set glorp's **Art** option to `half blocks` (see Settings) or switch to a font that has them.
 
 ## Mogo
 
@@ -53,13 +55,15 @@ dggL as DGG drew it on r/place 2022 (before the Nordic union gave it a viking he
 The Claude crab, copied frame for frame from the owner's GIFs of the Claude apps (`s` switches):
 
 - **app** (0.23.0): the phone app's crab, 36 frames (19 different), 17 x 12 pixels on the GIF's own grid, eight frames a second with the GIF's pauses (`preview/app-crab.gif`)
-- **soccer** (0.24.0, smoothed in 0.25.0): keepy-uppy from the desktop app, its 13 frames on the app's half-pixel grid (33 x 22 pixels) with two in-between frames after each, 125ms a frame (`preview/soccer-crab.gif`)
+- **soccer** (0.24.0, smoothed in 0.25.0): keepy-uppy from the desktop app, its 13 frames on the app's half-pixel grid (33 x 22 pixels) with two in-between frames after each, 125ms a frame (`preview/soccer-crab.gif`). Drawn in half blocks; with the **Soccer crab in the GlorpTiles18 font** option on, a terminal that has that font (made by `tools/make_soccer_tiles.py`) draws it in the font's tiles instead (0.29.0)
 - Both are drawn in square half-block pixels on every surface and move on the 125ms clock. They play their loop whatever the mood, for now
 - 0.26.0: the cowboy duder (0.17.0), the plain crab and the six costumes (0.21.0) are gone, at the owner's word. Their history is in git
 
 ## Install
 
-At the prompt of a Claude Code terminal session:
+Needs [Claude Code](https://code.claude.com). Works on Windows, macOS and Linux, in any terminal Claude Code runs in (CI checks all three).
+
+At the prompt of a Claude Code session:
 
 ```
 /plugin install glorp --marketplace carrier3rd/glorp-buddy
@@ -73,4 +77,19 @@ From a shell:
 claude plugin install glorp --marketplace carrier3rd/glorp-buddy
 ```
 
-This repository is private: installing needs read access to it on GitHub and a git credential for github.com on your machine (an SSH key, or `gh auth login` then `gh auth setup-git`).
+Update with `claude plugin update glorp`, remove with `claude plugin uninstall glorp`.
+
+## Settings
+
+Set in Claude Code's plugin config menu (`/plugin`, then glorp):
+
+- **Art**: `sextants` (default, sharper) or `half blocks` (pick this if the buddy shows as boxes: your terminal font lacks Unicode 13 sextants)
+- **Soccer crab in the GlorpTiles18 font**: off by default; only for a terminal with that font installed as a fallback font
+
+## Development
+
+`claude plugin validate .` checks the manifests and `claude plugin test .` runs the tests in `tests/` (no login needed). The Python in `tools/` builds art assets (frames, the tile font) and is not part of the installed mod.
+
+## License
+
+MIT

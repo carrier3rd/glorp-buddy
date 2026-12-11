@@ -1,0 +1,38 @@
+# Checks glorp on Windows, macOS and Linux: installs the Claude Code CLI (no login needed), validates the plugin and
+# marketplace manifests, runs the mod's tests (claude plugin test), and makes sure the Python asset tools still parse.
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      DISABLE_AUTOUPDATER: '1'
+      DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install the Claude Code CLI
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Claude Code version
+        run: claude --version
+      - name: Validate the plugin and marketplace
+        run: claude plugin validate .
+      - name: Run the mod's tests
+        run: claude plugin test .
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Python asset tools parse
+        run: python -m compileall -q tools

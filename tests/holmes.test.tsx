@@ -34,7 +34,8 @@ test('no character of Holmes ever needs a third colour (every look, scheme, mood
   expect(bad).toEqual([])
 })
 
-test('the sextants carry every pixel of the drawing', () => {
+// exhaustive: about 8s on the owner's PC, slower on CI runners, so it gets 60s
+test('the sextants carry every pixel of the drawing', { timeoutMs: 60_000 }, () => {
   let lost = 0
   for (const { look, scheme, f } of every()) {
     if (f.frame > 24) continue
